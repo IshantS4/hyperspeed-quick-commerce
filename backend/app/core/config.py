@@ -36,8 +36,7 @@ class Settings(BaseSettings):
     dependency_health_timeout_seconds: PositiveFloat = 2.0
     map_tile_url: str = ""
     map_attribution: str = "© OpenStreetMap contributors"
-    google_maps_api_key: SecretStr = Field(default=SecretStr(""))
-    traffic_provider_api_key: SecretStr = Field(default=SecretStr(""))
+    tomtom_api_key: str = ""
     inventory_provider_api_key: SecretStr = Field(default=SecretStr(""))
 
     geo_grid_cell_size_meters: PositiveInt = 500
