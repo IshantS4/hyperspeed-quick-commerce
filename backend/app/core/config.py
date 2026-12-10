@@ -78,6 +78,8 @@ class Settings(BaseSettings):
     simulation_default_random_seed: int = Field(default=DEFAULT_RANDOM_SEED, ge=0)
     simulation_default_sku_count: PositiveInt = DEFAULT_SKU_COUNT
     simulation_default_scenario_duration_hours: PositiveInt = DEFAULT_SCENARIO_DURATION_HOURS
+    simulation_distance_cost_inr_per_km: float = Field(default=3.0, ge=0, allow_inf_nan=False)
+    simulation_rider_cost_inr_per_hour: float = Field(default=90.0, ge=0, allow_inf_nan=False)
 
 
 @lru_cache

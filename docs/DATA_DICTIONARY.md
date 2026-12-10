@@ -59,5 +59,6 @@ The normal lifecycle is `placed → accepted → picking → ready_for_dispatch 
 ## Simulation
 
 - `SimulationScenario` persists a versioned config snapshot with `scenario_id`, `name`, `description`, `random_seed`, `simulation_day_seconds` or calendar range, `store_count`, `rider_count`, `orders_per_day`, `sku_count`, `demand_profile`, `road_network_source`, `travel_time_profile`, `disruptions`, `baseline_policy`, and `optimization_config`.
-- `SimulationRun` records scenario config, algorithm version, start/end times, `SimulationRunStatus`, KPI summary, and reproducibility metadata. New runs receive new IDs. The scenario table stores the versioned scenario config as JSONB. Each run stores its own immutable-by-convention config snapshot, so later scenario changes need not affect historical runs.
-- `KpiSnapshot` records computed measurements. `DisruptionEvent` records a supported disruption, its trigger, affected entities, and action taken.
+- `SimulationRun` records its scenario snapshot, seed, algorithm version, elapsed simulation time, wall-clock start/end times, status and representative dispatch. New runs receive new IDs. Completed run rows store delivered-order outcomes keyed by seeded order ID for matched-delivery analytics.
+- `KpiSnapshot` records computed measurements at checkpoints. Its `recorded_at` is simulated UTC time. The API includes minute and kilometer equivalents while the database retains seconds and meters.
+- `DisruptionEvent` records the simulated trigger time and the requested restrictions. Its adaptations record the resulting actions, affected entities and the simulated times at which those changes occurred.

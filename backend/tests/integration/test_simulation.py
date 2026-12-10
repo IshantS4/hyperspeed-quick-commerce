@@ -1,0 +1,213 @@
+from time import monotonic, sleep
+from uuid import UUID, uuid4
+
+from sqlalchemy.orm import Session
+
+from app.core.config import Settings
+from app.models.simulation import SimulationRun, SimulationScenario
+
+PREFIX = "/api/v1"
+RUNS = f"{PREFIX}/simulations"
+COMPARISON = f"{PREFIX}/analytics/comparison"
+PAYLOAD = {
+    "name": "Paired integration run",
+    "random_seed": 42,
+    "store_count": 3,
+    "rider_count": 8,
+    "orders_per_day": 720,
+    "sku_count": 6,
+    "scenario_duration_hours": 1,
+    "scheduled_disruptions": [
+        {"disruption_type": kind, "starts_at_seconds": 300 + i * 100, "duration_seconds": 180}
+        for i, kind in enumerate(("rain", "store_stock_out", "demand_surge", "rider_shortage"))
+    ],
+}
+
+
+def create(client, mode="optimized", **overrides):
+    response = client.post(RUNS, params={"mode": mode}, json={**PAYLOAD, **overrides})
+    assert response.status_code == 202, response.text
+    body = response.json()
+    assert body["status"] == "queued" and body["kpi_summary"] is None
+    return body
+
+
+def wait_for_status(client, run_id, expected):
+    deadline = monotonic() + 15
+    while monotonic() < deadline:
+        response = client.get(f"{RUNS}/{run_id}")
+        assert response.status_code == 200
+        run = response.json()
+        if run["status"] == expected:
+            return run
+        assert run["status"] in ("queued", "running"), run
+        sleep(0.03)
+    raise AssertionError(f"Run {run_id} did not reach {expected}")
+
+
+def test_paired_runs_history_metrics_and_comparison(client, db_engine):
+    baseline = create(client, "baseline")
+    optimized = create(client)
+    baseline_id, optimized_id = baseline["id"], optimized["id"]
+    assert baseline_id != optimized_id
+    before = wait_for_status(client, baseline_id, "completed")
+    after = wait_for_status(client, optimized_id, "completed")
+    assert before["routing_mode"] == after["routing_mode"] == "local_graph"
+    assert before["elapsed_seconds"] == after["elapsed_seconds"] == 3600
+    assert before["progress_percent"] == after["progress_percent"] == 100
+    assert before["dispatch_sample"]["route"]["order_ids"]
+    assert len(after["disruptions"]) == 4
+    assert all(event["adaptations"] for event in after["disruptions"])
+    metrics = client.get(f"{RUNS}/{optimized_id}/metrics", params={"page_size": 100}).json()
+    assert metrics["total"] == len(metrics["items"]) > 1
+    assert metrics["items"][-1] == after["kpi_summary"]
+    runs = client.get(RUNS, params={"status": "completed", "page_size": 1}).json()
+    assert runs["total"] == 2 and runs["items"][0]["id"] == optimized_id
+    assert client.get(f"{RUNS}?status=running").json()["items"] == []
+
+    query = {"baseline_run_id": baseline_id, "optimized_run_id": optimized_id}
+    response = client.get(COMPARISON, params=query)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["baseline"] == before["kpi_summary"]
+    assert result["optimized"] == after["kpi_summary"]
+    matched = result["matched_deliveries"]
+    assert (
+        0
+        < matched["delivered_order_count"]
+        <= min(
+            before["kpi_summary"]["delivered_order_count"],
+            after["kpi_summary"]["delivered_order_count"],
+        )
+    )
+    assert matched["eta_order_count"] == matched["delivered_order_count"]
+    field = "delivered_order_count"
+    expected_delta = (result["optimized"][field] / result["baseline"][field] - 1) * 100
+    assert abs(result["delta_percent"][field] - expected_delta) < 1e-9
+    assert (
+        client.get(COMPARISON, params={**query, "optimized_run_id": baseline_id}).status_code == 409
+    )
+
+    repeat = create(client, random_seed=42)
+    assert repeat["id"] != optimized_id
+    wait_for_status(client, repeat["id"], "completed")
+    assert client.get(f"{RUNS}/{optimized_id}").json() == after
+    different = create(client, random_seed=43)
+    wait_for_status(client, different["id"], "completed")
+    assert (
+        client.get(COMPARISON, params={**query, "optimized_run_id": different["id"]}).status_code
+        == 409
+    )
+    with Session(db_engine) as session:
+        row = session.get(SimulationRun, UUID(optimized_id))
+        source = session.get(SimulationScenario, row.scenario_id)
+        assert row.random_seed == source.random_seed == 42
+        assert row.algorithm_version == source.algorithm_version == after["algorithm_version"]
+        assert row.scenario_config_snapshot == source.config_snapshot == after["scenario"]
+
+
+def test_live_disruptions_publish_only_visible_committed_records(client):
+    client.app.state.settings = client.app.state.settings.model_copy(
+        update={"database_url": Settings().database_url}
+    )
+    with client.websocket_connect(f"{PREFIX}/ws/operations") as socket:
+        run = create(client, simulation_seconds_per_wall_second=600, scheduled_disruptions=[])
+        run_id = run["id"]
+        wait_for_status(client, run_id, "running")
+        while True:
+            message = socket.receive_json()
+            if message["data"].get("run_id") == run_id:
+                assert message["event"] == "simulation.started"
+                break
+        ids = set()
+        for kind in ("rain", "demand_surge", "rider_shortage", "store_stock_out"):
+            response = client.post(
+                f"{RUNS}/{run_id}/disruptions",
+                json={"disruption_type": kind, "duration_seconds": 120},
+            )
+            assert response.status_code == 201, response.text
+            event = response.json()
+            assert event["trigger"] == "live"
+            ids.add(event["id"])
+        seen = set()
+        for _ in range(30):
+            update = socket.receive_json()
+            if (
+                update["event"] == "simulation.disruption_triggered"
+                and update["data"].get("run_id") == run_id
+            ):
+                event_id = update["data"]["disruption_event_id"]
+                seen.add(event_id)
+                saved = client.get(f"{RUNS}/{run_id}").json()["disruptions"]
+                assert event_id in {row["id"] for row in saved}
+                if seen == ids:
+                    break
+        assert seen == ids
+        completed = wait_for_status(client, run_id, "completed")
+        assert {event["id"] for event in completed["disruptions"]} == ids
+        assert all(len(event["adaptations"]) >= 2 for event in completed["disruptions"])
+        assert (
+            client.post(
+                f"{RUNS}/{run_id}/disruptions", json={"disruption_type": "rain"}
+            ).status_code
+            == 409
+        )
+
+    replayable_fields = {
+        "disruption_type",
+        "starts_at_seconds",
+        "duration_seconds",
+        "multiplier",
+        "affected_entity_ids",
+        "sku_ids",
+        "cell_ids",
+    }
+    replay = [{key: event[key] for key in replayable_fields} for event in completed["disruptions"]]
+    baseline = create(client, "baseline", scheduled_disruptions=replay)
+    wait_for_status(client, baseline["id"], "completed")
+    response = client.get(
+        COMPARISON, params={"baseline_run_id": baseline["id"], "optimized_run_id": run_id}
+    )
+    assert response.status_code == 200, response.text
+
+
+def test_missing_runs_and_invalid_config(client):
+    missing = uuid4()
+    assert client.get(f"{RUNS}/{missing}").status_code == 404
+    assert client.get(f"{RUNS}/{missing}/metrics").status_code == 404
+    assert (
+        client.post(f"{RUNS}/{missing}/disruptions", json={"disruption_type": "rain"}).status_code
+        == 404
+    )
+    assert (
+        client.get(
+            COMPARISON, params={"baseline_run_id": str(missing), "optimized_run_id": str(missing)}
+        ).status_code
+        == 404
+    )
+    assert (
+        client.post(
+            RUNS,
+            json={
+                **PAYLOAD,
+                "scheduled_disruptions": [{"disruption_type": "rain", "starts_at_seconds": 3600}],
+            },
+        ).status_code
+        == 422
+    )
+    assert (
+        client.post(
+            RUNS,
+            json={
+                **PAYLOAD,
+                "scheduled_disruptions": [
+                    {
+                        "disruption_type": "rider_shortage",
+                        "starts_at_seconds": 0,
+                        "affected_entity_ids": [str(missing)],
+                    }
+                ],
+            },
+        ).status_code
+        == 422
+    )

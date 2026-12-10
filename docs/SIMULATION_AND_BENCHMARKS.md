@@ -1,31 +1,86 @@
 # Simulation and benchmarks
 
-## Qualifying scenario
+## Run the demo
 
-Use a configurable seeded synthetic city zone. The initial Bengaluru Peak Hour demo uses 3 stores, 30 riders, 2,000 orders in 24 hours, 40 SKUs, and seed 42. Generate non-uniform road travel times, SKU-level stock, rider shifts and breaks, and timed demand peaks. The demo includes a demand surge and at least one other disruption. Support rain, rider shortage, and store stock-out injection and capture the resulting dispatch changes.
+```powershell
+docker compose exec -T backend alembic upgrade head
+docker compose exec -T -w / backend python scripts/run_simulation.py
+docker compose exec -T -w / backend python scripts/run_simulation.py --hours 1 --orders-per-day 480 --riders 8
+```
 
-## Fair baseline and reproducibility
+The default CLI submits both policies and prints the saved run IDs, final metrics and comparison. Use `--mode baseline` or `--mode optimized` for a single run, and `--scenario` for a JSON creation body. For an interactive hour, set `simulation_seconds_per_wall_second` to 120 in the creation body. While the run is running, post a disruption, then inspect run detail for the simulated trigger time, decisions, changed ETAs and example dispatch. The scenario lists the seeded store and rider IDs for targeting disruptions. The API contract documents the allowed scopes and response fields.
 
-`nearest_store_first_available_rider` chooses the nearest eligible store and then the first available eligible rider using stable FIFO/availability ordering. Use simple routing with the same provider and travel-time data as the optimized run, without advanced batching. Both policies share the simulator, initial fleet and inventory, demand, road graph, scenario seed, disruption schedule, SLA, and safety rules.
+## Scenario and comparison
 
-Persist a new run ID, seed, versioned config snapshot, algorithm version, routing mode, and status per run. For stochastic experiments use paired seeds and report replication count and variability. Show absolute values and percentage deltas on matching cohorts and label all results as simulation.
+`Bengaluru Peak Hour — Demo` uses seed 42, three dark stores, 30 riders, 40 SKUs and 2,000 base orders in 24 hours. Demand rises during morning and evening windows and falls overnight. Shorter scenarios prorate the base order count and scale the default peak windows. The scheduled surge adds seeded orders during its window. Regional rain and a temporary SKU stock-out are also scheduled by default.
+
+Both policies use one event queue and the same seeded orders, inventory, riders, disruption inputs and synthetic Bengaluru road graph. The graph models directional congestion. The baseline chooses the nearest open store with full SKU availability and sufficient load capacity by routed distance from store to drop-off, then picks the first eligible rider by continuous availability time and seeded rider ID. It assigns one order at a time. The optimized policy runs the Phase 3 Geo-Grid, scoring, savings batching, matching and route solver at the configured cadence and on urgent arrivals, disruptions and resource availability changes. Both policies enforce the same SLA, store load, inventory, rider capacity, break, shift and workload checks.
+
+Rider shifts cover successive parts of the demo day. Breaks and shortage-induced offline time reduce available rider-hours. A rider already serving an order during a shortage finishes the committed trip before going offline. Weather changes apply to travel in progress as well as future legs, using the largest active multiplier at either leg endpoint. Both policies reserve enough shift, workload and break time to finish committed routes at the largest supported rain multiplier. Stock-outs temporarily withhold uncommitted units. Surge placement, shortage selection, and stock-out targets are independent of the dispatch policy.
+
+PostgreSQL stores each scenario and run snapshot, the seed, algorithm version, disruption effects and KPI checkpoints. Replaying the same inputs reproduces operational KPIs. The simulated solver uses a bounded assignment matrix and a deterministic route solution limit. Decision latency measures elapsed wall time and varies by execution. An interrupted run keeps its last committed checkpoint and becomes failed. Reruns receive fresh IDs. Comparison requires equivalent snapshots and the same effective disruption schedule, including live injections at their committed simulated offsets. Run-level KPIs use the same placed-order cohort and measurement window. Matched deliveries report delivery time and SLA on the intersection of fulfilled order IDs, and ETA error on the subset with both first predictions.
 
 ## KPI definitions
 
 | KPI | Formula |
 |---|---|
-| Average delivery time (minutes) | Mean `delivered_at - placed_at` among delivered orders, converted to minutes. |
-| On-time rate (%) | 100 × deliveries with `delivered_at <= sla_deadline_at` / eligible completed orders. Report undelivered orders separately, including outstanding breaches. |
-| Total distance (km) | Sum completed-delivery road-route distance in meters and divide by 1,000. |
-| Cost per order (INR) | Total modeled operating cost / fulfilled orders. Publish the distance/fuel, rider-time, or other configured coefficients used for each measured run. |
-| Orders per rider-hour | Completed orders / total active rider-hours in the simulation window. |
-| Rider utilization (%) | 100 × working time / available scheduled working time. Apply the same break and offline treatment to both policies. |
-| Delayed orders | Report delivered-after-SLA and still-undelivered-past-SLA counts separately. |
-| ETA MAE (minutes) | Mean absolute difference between predicted and actual delivery timestamps, converted to minutes, for orders with both timestamps. Use the same prediction cutoff in both policies. |
-| Decision latency (seconds) | Wall-clock elapsed time for decision and routing computation, with batch and per-order results shown independently. |
+| Average delivery time (minutes) | Mean of `delivered_at - placed_at` for delivered orders, divided by 60. |
+| Within SLA (%) | 100 × orders delivered at or before their deadline ÷ delivered orders. Undelivered orders appear separately. |
+| Total distance (km) | Road distance credited at completed delivery stops ÷ 1,000. Each leg is counted once. A shared pickup leg is credited at the first completed drop-off. |
+| Modeled cost per order (INR) | `(traversed_km × 3 INR/km + working_rider_hours × 90 INR/hour) / fulfilled_orders` at default rates. Includes work in progress through the run boundary. Costs use the saved `SIMULATION_DISTANCE_COST_INR_PER_KM` and `SIMULATION_RIDER_COST_INR_PER_HOUR` settings. |
+| Orders per rider-hour | Completed orders ÷ total available rider-hours, including working time. |
+| Rider utilization (%) | 100 × assigned and on-delivery time ÷ available time. The denominator includes idle time on shift and excludes breaks or offline time. |
+| Delayed orders | `delayed_order_count` counts deliveries after their deadline. `outstanding_sla_breach_order_count` counts undelivered orders whose deadlines have passed, a subset of `undelivered_order_count`. |
+| ETA MAE (minutes) | Mean absolute error of the first dispatch prediction versus actual delivery time, divided by 60. Live weather updates refresh the operational ETA. |
+| Decision latency (seconds) | Measured wall time per nonempty planning cycle, including routing. Report sum and linear-interpolated p50/p95/max. Per-order percentiles divide each cycle by the active input orders evaluated by that cycle. The aggregate per-order figure divides total elapsed time by the total evaluated orders across cycles. |
 
-## Benchmark method and targets
+An empty denominator produces null. A planning cycle can evaluate queued orders seen in previous cycles. A zero baseline produces a null relative delta. SLA is checked at assignment. Later travel disruptions can cause a committed delivery to miss it.
 
-At 500+ concurrent active orders, record wall-clock start/end, candidate counts, route matrix calls, solver/fallback details, runtime/hardware, routing mode, command, config, and seed. Report p50, p95, and maximum latency, total planning time, and normalized seconds per order. Report solver compute and external provider latency independently.
+## Measured seed-42 demo
 
-The acceptance targets are at least 15% lower average delivery time or 20% higher on-time rate, no increase in cost per order, dispatch and routing under 2 seconds per order at the stated concurrency, and ETA MAE below 2 minutes. Phase 0 has no measured runs.
+One paired 24-hour replication on December 10, 2026, with the default scenario and local graph. Both policies received 2,157 placements including the surge.
+
+| Metric | Baseline | Optimized |
+|---|---:|---:|
+| Delivered orders | 1,110 | 1,280 |
+| Undelivered orders | 1,047 | 877 |
+| Undelivered past SLA | 1,027 | 855 |
+| Delivered after SLA | 9 | 7 |
+| Average delivery time (min) | 16.386 | 14.523 |
+| Within SLA among completed (%) | 99.189 | 99.453 |
+| Modeled cost per order (INR) | 22.1307 | 18.5890 |
+| Orders per rider-hour | 4.933 | 5.689 |
+| Rider utilization (%) | 68.025 | 65.837 |
+| Total distance (km) | 3,596.672 | 3,487.323 |
+| ETA MAE (min) | 0.030 | 0.046 |
+
+Run IDs are `3e7a7265-7f12-4abf-86da-56c87abd5c51` (baseline) and `47fd2a6e-31fb-4ddc-bb74-6c65bcdead81` (optimized). Whole-run averages improved 11.37% for delivery time and 0.27% relative for within-SLA rate. This pair falls short of the brief’s 15% delivery time or 20% within-SLA improvement target. The run IDs precede the matched-delivery migration and report full-run snapshots. These figures represent one synthetic seed.
+
+### Three scaled replications
+
+The one-hour CLI command above was run with `--seed 42`, `--seed 43`, and `--seed 44`. Each replication used 20 base orders, eight riders and the default disruption schedule scaled to one hour.
+
+| Seed | Delivered by baseline / optimized | Delivered by both | Matched mean delivery time, baseline / optimized (min) | Matched time change |
+|---|---:|---:|---:|---:|
+| 42 | 11 / 16 | 11 | 8.909 / 6.667 | −25.16% |
+| 43 | 13 / 14 | 13 | 12.051 / 8.907 | −26.09% |
+| 44 | 11 / 15 | 11 | 11.354 / 7.522 | −33.75% |
+
+## Measured dispatch benchmark
+
+```powershell
+docker compose exec -T -w / backend python scripts/benchmark_dispatch.py
+```
+
+Measured December 10, 2026, from 19:53:59 to 19:54:10 IST using algorithm `phase4-1/dispatch-1`, seed 42, ten repetitions, 550 simultaneous active orders per repetition, six stores, 90 available riders and 40 SKUs. Each cycle assigned 120 orders. Each repetition used a fresh route cache and performed 5,696 route lookups with 1,395 provider cache misses. Rider matching reported `optimal` with no cycle-level fallback in all ten samples. The script reports UTC compute timestamps and solver status per repetition.
+
+| Wall-clock seconds | p50 | p95 | Max |
+|---|---:|---:|---:|
+| Planning cycle | 0.918876 | 1.159824 | 1.251739 |
+| Planning cycle per active input order | 0.001671 | 0.002109 | 0.002276 |
+| Rider matching component | 0.003829 | 0.005933 | 0.006390 |
+| Local routing provider component | 0.117025 | 0.168503 | 0.170083 |
+
+Total planning time was 9.573177 seconds across ten cycles. Aggregate normalized latency was 0.001741 seconds per active input order. Routing mode was `local_graph` with `OSRM_ENABLED=false` and zero external routing time. Planning latency covers candidate selection, batching, matching, route solving and in-memory assignment. API, PostgreSQL and WebSocket transport are outside the timed section. The normalized measurement includes every active order considered and measures cycle compute per input order.
+
+Docker Desktop engine 29.9.2 ran the benchmark in the Compose backend container on x86-64 WSL2 Linux kernel 6.18.58.1, with CPython 3.12.16 and glibc 2.41. The container had affinity for eight logical CPUs, no cgroup CPU or memory cap, and approximately 7.72 GiB available to Docker Desktop.

@@ -18,6 +18,7 @@ class SimulationScenario(Base):
     description: Mapped[str]
     random_seed: Mapped[int] = mapped_column(BigInteger)
     config_version: Mapped[str]
+    algorithm_version: Mapped[str | None]
     config_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[Timestamp] = mapped_column(server_default=func.now())
 
@@ -35,11 +36,15 @@ class SimulationRun(Base):
     status: Mapped[SimulationRunStatus] = mapped_column(wire_enum(SimulationRunStatus), index=True)
     mode: Mapped[DispatchMode] = mapped_column(wire_enum(DispatchMode))
     algorithm_version: Mapped[str]
+    random_seed: Mapped[int | None] = mapped_column(BigInteger)
     routing_mode: Mapped[RoutingMode | None] = mapped_column(wire_enum(RoutingMode))
     created_at: Mapped[Timestamp] = mapped_column(server_default=func.now())
     started_at: Mapped[Timestamp | None]
     ended_at: Mapped[Timestamp | None]
     progress_percent: Mapped[float] = mapped_column(default=0.0)
+    elapsed_seconds: Mapped[int] = mapped_column(default=0, server_default="0")
+    dispatch_sample: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    delivered_order_outcomes: Mapped[dict[str, Any] | None] = mapped_column(JSONB, deferred=True)
 
 
 class KpiSnapshot(Base):
@@ -64,6 +69,11 @@ class KpiSnapshot(Base):
     decision_latency_p50_seconds: Mapped[float | None]
     decision_latency_p95_seconds: Mapped[float | None]
     decision_latency_max_seconds: Mapped[float | None]
+    decision_latency_total_seconds: Mapped[float | None]
+    decision_latency_per_order_p50_seconds: Mapped[float | None]
+    decision_latency_per_order_p95_seconds: Mapped[float | None]
+    decision_latency_per_order_max_seconds: Mapped[float | None]
+    decision_latency_per_order_seconds: Mapped[float | None]
 
 
 class DisruptionEvent(Base):
@@ -86,3 +96,7 @@ class DisruptionEvent(Base):
     occurred_at: Mapped[Timestamp] = mapped_column(server_default=func.now())
     trigger: Mapped[str]
     action_taken: Mapped[str]
+    starts_at_seconds: Mapped[int] = mapped_column(default=0, server_default="0")
+    adaptations: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, default=list, server_default="[]"
+    )

@@ -10,8 +10,19 @@ from app.schemas.dispatch import DispatchPlan
 OPERATIONS_CHANNEL = "hyperspeed_operations"
 
 
-def queue_dispatch_events(session: Session, plan: DispatchPlan) -> None:
+def queue_operation_events(session: Session, messages: list[dict[str, object]]) -> None:
     """PostgreSQL delivers NOTIFY messages only if the surrounding transaction commits."""
+    if messages:
+        session.execute(
+            text(
+                "SELECT pg_notify(:channel, value) "
+                "FROM jsonb_array_elements_text(CAST(:messages AS jsonb))"
+            ),
+            {"channel": OPERATIONS_CHANNEL, "messages": json.dumps(messages)},
+        )
+
+
+def queue_dispatch_events(session: Session, plan: DispatchPlan) -> None:
     occurred_at = utc_now().isoformat()
     messages = []
 
@@ -41,10 +52,4 @@ def queue_dispatch_events(session: Session, plan: DispatchPlan) -> None:
                 status=OrderStatus.ASSIGNED,
             )
             add(OperationEvent.ORDER_ETA_UPDATED, order_id=str(order_id))
-    session.execute(
-        text(
-            "SELECT pg_notify(:channel, value) "
-            "FROM jsonb_array_elements_text(CAST(:messages AS jsonb))"
-        ),
-        {"channel": OPERATIONS_CHANNEL, "messages": json.dumps(messages)},
-    )
+    queue_operation_events(session, messages)

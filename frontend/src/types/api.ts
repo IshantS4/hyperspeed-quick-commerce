@@ -311,6 +311,7 @@ export interface components {
             delta_percent: {
                 [key: string]: number | null;
             };
+            matched_deliveries?: components["schemas"]["MatchedDeliveryComparison"] | null;
             optimized: components["schemas"]["KpiSnapshot"];
             /**
              * Optimized Run Id
@@ -511,10 +512,33 @@ export interface components {
             /** Unassigned Orders */
             unassigned_orders: components["schemas"]["UnassignedOrder"][];
         };
+        /** DisruptionAdaptation */
+        DisruptionAdaptation: {
+            /** Action Taken */
+            action_taken: string;
+            /** Affected Entity Ids */
+            affected_entity_ids?: string[];
+            /**
+             * Affected Order Count
+             * @default 0
+             */
+            affected_order_count: number;
+            /** Affected Order Ids */
+            affected_order_ids?: string[];
+            /** Affected Route Plan Ids */
+            affected_route_plan_ids?: string[];
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+        };
         /** DisruptionEvent */
         DisruptionEvent: {
             /** Action Taken */
             action_taken: string;
+            /** Adaptations */
+            adaptations: components["schemas"]["DisruptionAdaptation"][];
             /** Affected Entity Ids */
             affected_entity_ids?: string[];
             /** Cell Ids */
@@ -541,6 +565,8 @@ export interface components {
             run_id: string;
             /** Sku Ids */
             sku_ids?: string[];
+            /** Starts At Seconds */
+            starts_at_seconds: number;
             /** Trigger */
             trigger: string;
         };
@@ -671,6 +697,8 @@ export interface components {
         };
         /** KpiSnapshot */
         KpiSnapshot: {
+            /** Average Delivery Time Minutes */
+            readonly average_delivery_time_minutes: number | null;
             /** Average Delivery Time Seconds */
             average_delivery_time_seconds: number | null;
             /** Cost Per Order Inr */
@@ -681,10 +709,22 @@ export interface components {
             decision_latency_p50_seconds: number | null;
             /** Decision Latency P95 Seconds */
             decision_latency_p95_seconds: number | null;
+            /** Decision Latency Per Order Max Seconds */
+            decision_latency_per_order_max_seconds?: number | null;
+            /** Decision Latency Per Order P50 Seconds */
+            decision_latency_per_order_p50_seconds?: number | null;
+            /** Decision Latency Per Order P95 Seconds */
+            decision_latency_per_order_p95_seconds?: number | null;
+            /** Decision Latency Per Order Seconds */
+            decision_latency_per_order_seconds?: number | null;
+            /** Decision Latency Total Seconds */
+            decision_latency_total_seconds?: number | null;
             /** Delayed Order Count */
             delayed_order_count: number;
             /** Delivered Order Count */
             delivered_order_count: number;
+            /** Eta Mae Minutes */
+            readonly eta_mae_minutes: number | null;
             /** Eta Mae Seconds */
             eta_mae_seconds: number | null;
             /** On Time Delivery Percent */
@@ -700,6 +740,8 @@ export interface components {
             recorded_at: string;
             /** Rider Utilization Percent */
             rider_utilization_percent: number | null;
+            /** Total Distance Km */
+            readonly total_distance_km: number;
             /** Total Distance Meters */
             total_distance_meters: number;
             /** Undelivered Order Count */
@@ -723,6 +765,28 @@ export interface components {
             routes: components["schemas"]["RoutePlan"][];
             /** Stores */
             stores: components["schemas"]["Store"][];
+        };
+        /** MatchedDeliveryComparison */
+        MatchedDeliveryComparison: {
+            baseline: components["schemas"]["MatchedDeliveryMetrics"];
+            /** Delivered Order Count */
+            delivered_order_count: number;
+            /** Delta Percent */
+            delta_percent: {
+                [key: string]: number | null;
+            };
+            /** Eta Order Count */
+            eta_order_count: number;
+            optimized: components["schemas"]["MatchedDeliveryMetrics"];
+        };
+        /** MatchedDeliveryMetrics */
+        MatchedDeliveryMetrics: {
+            /** Average Delivery Time Minutes */
+            average_delivery_time_minutes: number | null;
+            /** Eta Mae Minutes */
+            eta_mae_minutes: number | null;
+            /** On Time Delivery Percent */
+            on_time_delivery_percent: number | null;
         };
         /**
          * OperationEvent
@@ -750,10 +814,24 @@ export interface components {
             default_rider_max_order_capacity: number;
             /** Default Store Load Capacity */
             default_store_load_capacity: number;
+            /** Dispatch Dropoff Service Seconds */
+            dispatch_dropoff_service_seconds: number;
+            /** Dispatch Picking Seconds */
+            dispatch_picking_seconds: number;
+            /** Geo Grid Candidate Limit */
+            geo_grid_candidate_limit: number;
             /** Geo Grid Cell Size Meters */
             geo_grid_cell_size_meters: number;
+            /** Geo Grid Max Search Rings */
+            geo_grid_max_search_rings: number;
+            /** Local Road Radius Meters */
+            local_road_radius_meters: number;
+            /** Local Road Spacing Meters */
+            local_road_spacing_meters: number;
             /** Max Batch Distance Meters */
             max_batch_distance_meters: number;
+            /** Max Batch Dropoff Separation Meters */
+            max_batch_dropoff_separation_meters: number;
             /** Max Batch Duration Seconds */
             max_batch_duration_seconds: number;
             /** Max Batch Order Count */
@@ -766,10 +844,22 @@ export interface components {
             reoptimization_interval_seconds: number;
             /** Rider Break Duration Seconds */
             rider_break_duration_seconds: number;
+            /** Rider Max Shift Seconds */
+            rider_max_shift_seconds: number;
             /** Rider Max Work Before Break Seconds */
             rider_max_work_before_break_seconds: number;
             /** Rider Max Workload Seconds */
             rider_max_workload_seconds: number;
+            /** Routing Rain Multiplier */
+            routing_rain_multiplier: number;
+            /** Simulated Road Detour Ratio */
+            simulated_road_detour_ratio: number;
+            /** Simulated Speed Meters Per Second */
+            simulated_speed_meters_per_second: number;
+            /** Simulation Distance Cost Inr Per Km */
+            simulation_distance_cost_inr_per_km: number;
+            /** Simulation Rider Cost Inr Per Hour */
+            simulation_rider_cost_inr_per_hour: number;
             /** Solver Timeout Seconds */
             solver_timeout_seconds: number;
             /** Store Load Weight */
@@ -1108,10 +1198,28 @@ export interface components {
          * @enum {string}
          */
         RoutingMode: "osrm" | "local_graph" | "simulated_estimate";
+        /** ScheduledDisruption */
+        ScheduledDisruption: {
+            /** Affected Entity Ids */
+            affected_entity_ids?: string[];
+            /** Cell Ids */
+            cell_ids?: string[];
+            disruption_type: components["schemas"]["DisruptionType"];
+            /** Duration Seconds */
+            duration_seconds?: number | null;
+            /** Multiplier */
+            multiplier?: number | null;
+            /** Sku Ids */
+            sku_ids?: string[];
+            /** Starts At Seconds */
+            starts_at_seconds: number;
+        };
         /** SimulationCreateRequest */
         SimulationCreateRequest: {
             /** @default nearest_store_first_available_rider */
             baseline_policy: components["schemas"]["BaselinePolicy"];
+            /** Demand Profile */
+            demand_profile?: components["schemas"]["DemandWindow"][] | null;
             /**
              * Include Demand Surge
              * @default true
@@ -1132,7 +1240,10 @@ export interface components {
              * @default true
              */
             include_store_stock_out: boolean;
-            /** Name */
+            /**
+             * Name
+             * @default Bengaluru Peak Hour — Demo
+             */
             name: string;
             /** Orders Per Day */
             orders_per_day?: number | null;
@@ -1142,10 +1253,35 @@ export interface components {
             rider_count?: number | null;
             /** Scenario Duration Hours */
             scenario_duration_hours?: number | null;
+            /** Scheduled Disruptions */
+            scheduled_disruptions?: components["schemas"]["ScheduledDisruption"][] | null;
+            /** Simulation Seconds Per Wall Second */
+            simulation_seconds_per_wall_second?: number | null;
             /** Sku Count */
             sku_count?: number | null;
             /** Store Count */
             store_count?: number | null;
+        };
+        /** SimulationDispatch */
+        SimulationDispatch: {
+            /** Decision Reasons */
+            decision_reasons: components["schemas"]["DecisionReason"][];
+            /** Eta Predictions */
+            eta_predictions: components["schemas"]["EtaPrediction"][];
+            route: components["schemas"]["RoutePlan"];
+        };
+        /** SimulationRider */
+        SimulationRider: {
+            location: components["schemas"]["Coordinate"];
+            /** Max Order Capacity */
+            max_order_capacity: number;
+            /**
+             * Rider Id
+             * Format: uuid
+             */
+            rider_id: string;
+            /** Shift Starts At Seconds */
+            shift_starts_at_seconds: number;
         };
         /** SimulationRun */
         SimulationRun: {
@@ -1156,6 +1292,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            dispatch_sample?: components["schemas"]["SimulationDispatch"] | null;
+            /** Disruptions */
+            disruptions?: components["schemas"]["DisruptionEvent"][];
+            /**
+             * Elapsed Seconds
+             * @default 0
+             */
+            elapsed_seconds: number;
             /** Ended At */
             ended_at: string | null;
             /**
@@ -1168,7 +1312,7 @@ export interface components {
             /** Progress Percent */
             progress_percent: number;
             routing_mode: components["schemas"]["RoutingMode"] | null;
-            scenario: components["schemas"]["SimulationScenario"];
+            scenario: components["schemas"]["SimulationScenario"] | null;
             /** Started At */
             started_at: string | null;
             status: components["schemas"]["SimulationRunStatus"];
@@ -1180,6 +1324,8 @@ export interface components {
         SimulationRunStatus: "queued" | "running" | "completed" | "failed" | "cancelled";
         /** SimulationScenario */
         SimulationScenario: {
+            /** Algorithm Version */
+            algorithm_version: string;
             baseline_policy: components["schemas"]["BaselinePolicy"];
             /** Config Version */
             config_version: string;
@@ -1188,7 +1334,7 @@ export interface components {
             /** Description */
             description: string;
             /** Disruptions */
-            disruptions: components["schemas"]["DisruptionRequest"][];
+            disruptions: components["schemas"]["ScheduledDisruption"][];
             /** Name */
             name: string;
             optimization_config: components["schemas"]["OptimizationConfigSnapshot"];
@@ -1198,6 +1344,8 @@ export interface components {
             random_seed: number;
             /** Rider Count */
             rider_count: number;
+            /** Riders */
+            riders: components["schemas"]["SimulationRider"][];
             /** Road Network Source */
             road_network_source: string;
             /**
@@ -1207,12 +1355,31 @@ export interface components {
             scenario_id: string;
             /** Simulation Day Seconds */
             simulation_day_seconds: number;
+            /** Simulation Seconds Per Wall Second */
+            simulation_seconds_per_wall_second: number | null;
             /** Sku Count */
             sku_count: number;
             /** Store Count */
             store_count: number;
+            /** Stores */
+            stores: components["schemas"]["SimulationStore"][];
             /** Travel Time Profile */
             travel_time_profile: string;
+        };
+        /** SimulationStore */
+        SimulationStore: {
+            /** Inventory */
+            inventory: {
+                [key: string]: number;
+            };
+            /** Load Capacity */
+            load_capacity: number;
+            location: components["schemas"]["Coordinate"];
+            /**
+             * Store Id
+             * Format: uuid
+             */
+            store_id: string;
         };
         /**
          * SlaState
@@ -1362,6 +1529,24 @@ export interface operations {
                     "application/json": components["schemas"]["AnalyticsComparisonResponse"];
                 };
             };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid run state or pairing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -1373,15 +1558,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Phase 1 contract stub */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1927,15 +2103,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Phase 1 contract stub */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     create_simulation_api_v1_simulations_post: {
@@ -1980,15 +2147,6 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Phase 1 contract stub */
-            501: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
         };
     };
     get_simulation_api_v1_simulations__run_id__get: {
@@ -2011,6 +2169,15 @@ export interface operations {
                     "application/json": components["schemas"]["SimulationRun"];
                 };
             };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -2022,15 +2189,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Phase 1 contract stub */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2064,6 +2222,24 @@ export interface operations {
                     "application/json": components["schemas"]["DisruptionEvent"];
                 };
             };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid run state or pairing */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -2075,15 +2251,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Phase 1 contract stub */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2116,6 +2283,15 @@ export interface operations {
                     "application/json": components["schemas"]["PaginationEnvelope_KpiSnapshot_"];
                 };
             };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -2127,15 +2303,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Phase 1 contract stub */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

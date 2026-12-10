@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI
@@ -13,6 +14,7 @@ from app.core.errors import ERROR_RESPONSES, register_error_handlers
 from app.schemas.dispatch import DispatchCandidate, OrderBatch
 from app.schemas.fleet import RiderLocation
 from app.schemas.operations import OperationsEvent
+from app.simulation.worker import SimulationWorker
 
 
 def add_openapi_contract(app: FastAPI, settings: Settings) -> dict[str, Any]:
@@ -45,13 +47,25 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     development = settings.app_env == "development"
     engine = database_engine(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        async with database_lifespan(engine)(app):
+            worker = SimulationWorker(app.state.session_factory)
+            app.state.simulation_worker = worker
+            worker.start()
+            try:
+                yield
+            finally:
+                worker.stop()
+
     app = FastAPI(
         title="HyperSpeed Quick Commerce",
         version="0.1.0",
         docs_url="/docs" if development else None,
         redoc_url=None,
         responses=ERROR_RESPONSES,
-        lifespan=database_lifespan(engine),
+        lifespan=lifespan,
     )
     app.state.settings = settings
     app.state.session_factory = sessionmaker(engine)

@@ -13,6 +13,7 @@ class OptimizationConfig:
     rider_load_weight: float = 0.10
     rider_sla_weight: float = 0.20
     max_assignment_pairs: int = 10_000
+    deterministic: bool = False
 
     @property
     def version(self) -> str:

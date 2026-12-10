@@ -163,7 +163,10 @@ def tsp_order(
     parameters.local_search_metaheuristic = (
         routing_enums_pb2.LocalSearchMetaheuristic.GREEDY_DESCENT
     )
-    parameters.time_limit.FromMilliseconds(max(1, int(settings.solver_timeout_seconds * 1000)))
+    if config.deterministic:
+        parameters.solution_limit = 100
+    else:
+        parameters.time_limit.FromMilliseconds(max(1, int(settings.solver_timeout_seconds * 1000)))
     solution = model.SolveWithParameters(parameters)
     if solution is None:
         return None

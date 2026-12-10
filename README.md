@@ -44,6 +44,15 @@ Create a fresh simulated order with `POST /api/v1/orders` using a seeded SKU suc
 
 The default routing provider uses a deterministic synthetic Bengaluru road graph with `OSRM_ENABLED=false`. To use an optional OSRM instance, set `OSRM_ENABLED=true` and use an `OSRM_BASE_URL` reachable from the backend container. For example, use `http://host.docker.internal:5000` for a host service on Docker Desktop or `http://osrm:5000` for a Compose service. Set `GEO_GRID_REDIS_ENABLED=true` to use Redis for planning-cycle Geo-Grid snapshots.
 
+## Run paired simulations
+
+```powershell
+docker compose exec -T -w / backend python scripts/run_simulation.py
+docker compose exec -T -w / backend python scripts/benchmark_dispatch.py
+```
+
+The simulation CLI saves both policies and prints their run IDs and comparison. The benchmark measures optimized dispatch with 550 simultaneous active orders. See [Simulation and benchmarks](docs/SIMULATION_AND_BENCHMARKS.md) for quick runs, live disruptions, KPI definitions and measured results.
+
 ## Checks and contract generation
 
 Run backend checks from the repository root with the Compose services running. The integration suite creates and drops temporary PostgreSQL schemas, leaving seeded data available between runs.

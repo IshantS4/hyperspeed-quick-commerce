@@ -1,5 +1,5 @@
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from contextlib import ExitStack
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -31,9 +31,11 @@ from app.schemas.dispatch import (
     DispatchDiagnostics,
     DispatchOptimizeRequest,
     DispatchPlan,
+    RoutePlan,
     StoreScore,
     UnassignedOrder,
 )
+from app.schemas.orders import EtaPrediction
 
 from .dispatch_persistence import persist_assignment, plan_response, stock_for
 from .dispatch_snapshot import (
@@ -253,15 +255,13 @@ class DispatchCycle:
         )
 
 
-def assign(
-    session: Session,
-    record: PlanRecord,
+def prepare_assignment(
     cycle: DispatchCycle,
     option: RiderOption,
     selections: dict[UUID, CandidateStore],
     rider_search: CandidateRiders,
-) -> tuple[bool, bool]:
-    now = utc_now()
+    now: datetime,
+) -> tuple[RoutePlan, list[EtaPrediction], list[DecisionReason]] | None:
     result = plan_route(
         option.task.store,
         option.rider,
@@ -273,7 +273,7 @@ def assign(
     )
     if result is None:
         cycle.reject(option.task.orders, "NO_FEASIBLE_RIDER")
-        return False, False
+        return None
     route, etas = result
     chosen = [selections[order.id] for order in option.task.orders]
     reasons = (
@@ -309,6 +309,21 @@ def assign(
                 message="Retained the validated savings-based stop sequence.",
             )
         )
+    return route, etas, reasons
+
+
+def assign(
+    session: Session,
+    record: PlanRecord,
+    cycle: DispatchCycle,
+    option: RiderOption,
+    selections: dict[UUID, CandidateStore],
+    rider_search: CandidateRiders,
+) -> tuple[bool, bool]:
+    prepared = prepare_assignment(cycle, option, selections, rider_search, utc_now())
+    if prepared is None:
+        return False, False
+    route, etas, reasons = prepared
     violation = persist_assignment(
         session, record, cycle.snapshot, option, route, etas, reasons, cycle.config
     )
@@ -319,10 +334,12 @@ def assign(
 
 
 def run_cycle(
-    session: Session,
-    record: PlanRecord,
     cycle: DispatchCycle,
     started: float,
+    commit_assignment: Callable[
+        [RiderOption, dict[UUID, CandidateStore], CandidateRiders], tuple[bool, bool]
+    ],
+    clock: Callable[[], datetime],
 ) -> DispatchDiagnostics:
     tasks, selections = cycle.provisional_tasks()
     candidates = {task.id: cycle.find_riders(task) for task in tasks}
@@ -337,10 +354,7 @@ def run_cycle(
     fallback_reasons = {matched.fallback_reason} if matched.fallback_reason else set()
     assigned = set()
     for option in matched.assignments:
-        success, route_fallback = assign(
-            session,
-            record,
-            cycle,
+        success, route_fallback = commit_assignment(
             option,
             selections,
             candidates[option.task.id],
@@ -354,7 +368,7 @@ def run_cycle(
     for order in cycle.snapshot.orders:
         if order.id in assigned:
             continue
-        cycle.now = utc_now()
+        cycle.now = clock()
         for selected in cycle.find_stores(order, {}, {}):
             task = cycle.batch(selected.store, [order])[0]
             found = cycle.find_riders(task)
@@ -366,10 +380,7 @@ def run_cycle(
             else:
                 options = sorted(found.options, key=lambda pair: (pair.cost, pair.rider.id))
             for option in options:
-                success, _ = assign(
-                    session,
-                    record,
-                    cycle,
+                success, _ = commit_assignment(
                     option,
                     {order.id: selected},
                     found,
@@ -471,7 +482,14 @@ def optimize_dispatch(
             payload.mode,
             now,
         )
-        diagnostics = run_cycle(session, record, cycle, started)
+        diagnostics = run_cycle(
+            cycle,
+            started,
+            lambda option, selections, riders: assign(
+                session, record, cycle, option, selections, riders
+            ),
+            utc_now,
+        )
     record.diagnostics = diagnostics.model_dump(mode="json")
     record.unassigned_orders = [order.model_dump(mode="json") for order in snapshot.unassigned]
     session.flush()

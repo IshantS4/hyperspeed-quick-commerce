@@ -11,7 +11,6 @@ from app.main import create_app
 from app.schemas.common import ErrorResponse
 
 PREFIX = "/api/v1"
-ID = "d9542771-df09-49b5-b5e2-0f1c2b7dd281"
 EXPORTED_SPEC = Path(__file__).resolve().parents[3] / "docs" / "openapi.json"
 ORDER = {
     "customer_location": {"latitude": 12.9716, "longitude": 77.5946},
@@ -37,25 +36,6 @@ def test_contract_export_matches_runtime(client: TestClient) -> None:
 
 
 @pytest.mark.parametrize(
-    ("method", "path", "body"),
-    [
-        ("POST", "/simulations?mode=baseline", {"name": "Demo"}),
-        ("GET", "/simulations?status=queued", None),
-        ("GET", f"/simulations/{ID}", None),
-        ("POST", f"/simulations/{ID}/disruptions", {"disruption_type": "rain"}),
-        ("GET", f"/simulations/{ID}/metrics", None),
-        ("GET", f"/analytics/comparison?baseline_run_id={ID}&optimized_run_id={ID}", None),
-    ],
-)
-def test_typed_stubs(client: TestClient, method: str, path: str, body: object) -> None:
-    response = client.request(method, PREFIX + path, json=body)
-    assert response.status_code == 501
-    error = ErrorResponse.model_validate(response.json()).error
-    assert error.code == "NOT_IMPLEMENTED"
-    assert isinstance(error.request_id, UUID)
-
-
-@pytest.mark.parametrize(
     "path",
     [
         "/orders?page=0",
@@ -66,6 +46,8 @@ def test_typed_stubs(client: TestClient, method: str, path: str, body: object) -
         "/map/operations?south=2",
         "/map/operations?south=8&west=2&north=6&east=9",
         "/analytics/comparison",
+        "/simulations?status=invalid",
+        "/simulations/invalid",
     ],
 )
 def test_invalid_query_or_path_uses_error_envelope(client: TestClient, path: str) -> None:
@@ -74,6 +56,7 @@ def test_invalid_query_or_path_uses_error_envelope(client: TestClient, path: str
     error = ErrorResponse.model_validate(response.json()).error
     assert error.code == "VALIDATION_ERROR"
     assert error.details
+    assert isinstance(error.request_id, UUID)
 
 
 def test_invalid_order_redacts_inputs(client: TestClient) -> None:

@@ -1,7 +1,14 @@
-from typing import Self
+from typing import Annotated, Self
 from uuid import UUID
 
-from pydantic import Field, NonNegativeFloat, NonNegativeInt, PositiveInt, model_validator
+from pydantic import (
+    Field,
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveInt,
+    computed_field,
+    model_validator,
+)
 
 from app.domain.enums import (
     BaselinePolicy,
@@ -10,31 +17,56 @@ from app.domain.enums import (
     RoutingMode,
     SimulationRunStatus,
 )
-from app.schemas.common import ContractModel, NonEmptyString, Percent, UtcTimestamp
+from app.schemas.common import ContractModel, Coordinate, DecisionReason, Percent, UtcTimestamp
+from app.schemas.dispatch import RoutePlan
+from app.schemas.orders import EtaPrediction
 
-
-class SimulationCreateRequest(ContractModel):
-    name: NonEmptyString
-    random_seed: NonNegativeInt | None = None
-    store_count: PositiveInt | None = None
-    rider_count: PositiveInt | None = None
-    orders_per_day: PositiveInt | None = None
-    sku_count: PositiveInt | None = None
-    scenario_duration_hours: PositiveInt | None = None
-    baseline_policy: BaselinePolicy = BaselinePolicy.NEAREST_STORE_FIRST_AVAILABLE_RIDER
-    include_demand_surge: bool = True
-    include_rain_disruption: bool = True
-    include_rider_shortage: bool = False
-    include_store_stock_out: bool = True
+MAX_RAIN_MULTIPLIER = 3.0
 
 
 class DisruptionRequest(ContractModel):
     disruption_type: DisruptionType
-    duration_seconds: PositiveInt | None = None
+    duration_seconds: Annotated[int, Field(gt=0, le=86_400)] | None = None
     multiplier: NonNegativeFloat | None = None
+    affected_entity_ids: list[UUID] = Field(default_factory=list, max_length=1000)
+    sku_ids: list[str] = Field(default_factory=list, max_length=500)
+    cell_ids: list[str] = Field(default_factory=list, max_length=1000)
+
+    @model_validator(mode="after")
+    def validate_scope(self) -> Self:
+        kind = self.disruption_type
+        limits = {
+            DisruptionType.DEMAND_SURGE: (1, 5),
+            DisruptionType.RAIN: (1, MAX_RAIN_MULTIPLIER),
+            DisruptionType.RIDER_SHORTAGE: (0, 1),
+            DisruptionType.STORE_STOCK_OUT: (0, 1),
+        }
+        low, high = limits[kind]
+        if self.multiplier is not None and not low <= self.multiplier <= high:
+            raise ValueError(f"multiplier must be between {low} and {high}")
+        if self.affected_entity_ids and kind in (DisruptionType.DEMAND_SURGE, DisruptionType.RAIN):
+            raise ValueError("Use cell_ids to scope demand or rain")
+        if self.sku_ids and kind != DisruptionType.STORE_STOCK_OUT:
+            raise ValueError("sku_ids apply to store_stock_out")
+        if self.cell_ids and kind in (
+            DisruptionType.RIDER_SHORTAGE,
+            DisruptionType.STORE_STOCK_OUT,
+        ):
+            raise ValueError("Use affected_entity_ids to scope rider or store disruptions")
+        return self
+
+
+class ScheduledDisruption(DisruptionRequest):
+    starts_at_seconds: NonNegativeInt
+
+
+class DisruptionAdaptation(ContractModel):
+    occurred_at: UtcTimestamp
+    action_taken: str
+    affected_order_ids: list[UUID] = Field(default_factory=list)
+    affected_route_plan_ids: list[UUID] = Field(default_factory=list)
     affected_entity_ids: list[UUID] = Field(default_factory=list)
-    sku_ids: list[str] = Field(default_factory=list)
-    cell_ids: list[str] = Field(default_factory=list)
+    affected_order_count: NonNegativeInt = 0
 
 
 class DisruptionEvent(DisruptionRequest):
@@ -43,18 +75,38 @@ class DisruptionEvent(DisruptionRequest):
     occurred_at: UtcTimestamp
     trigger: str
     action_taken: str
+    starts_at_seconds: NonNegativeInt
+    adaptations: list[DisruptionAdaptation]
 
 
 class DemandWindow(ContractModel):
     starts_at_seconds: NonNegativeInt
     ends_at_seconds: PositiveInt
-    demand_multiplier: NonNegativeFloat
+    demand_multiplier: Annotated[float, Field(ge=0, le=10)]
 
     @model_validator(mode="after")
     def validate_window(self) -> Self:
         if self.ends_at_seconds <= self.starts_at_seconds:
             raise ValueError("ends_at_seconds must be after starts_at_seconds")
         return self
+
+
+class SimulationCreateRequest(ContractModel):
+    name: Annotated[str, Field(min_length=1, max_length=200)] = "Bengaluru Peak Hour — Demo"
+    random_seed: Annotated[int, Field(ge=0, le=2**63 - 1)] | None = None
+    store_count: Annotated[int, Field(gt=0, le=64)] | None = None
+    rider_count: Annotated[int, Field(gt=0, le=1000)] | None = None
+    orders_per_day: Annotated[int, Field(gt=0, le=50_000)] | None = None
+    sku_count: Annotated[int, Field(gt=0, le=500)] | None = None
+    scenario_duration_hours: Annotated[int, Field(gt=0, le=24)] | None = None
+    baseline_policy: BaselinePolicy = BaselinePolicy.NEAREST_STORE_FIRST_AVAILABLE_RIDER
+    include_demand_surge: bool = True
+    include_rain_disruption: bool = True
+    include_rider_shortage: bool = False
+    include_store_stock_out: bool = True
+    demand_profile: list[DemandWindow] | None = Field(default=None, max_length=24)
+    scheduled_disruptions: list[ScheduledDisruption] | None = Field(default=None, max_length=32)
+    simulation_seconds_per_wall_second: Annotated[float, Field(ge=60, le=86_400)] | None = None
 
 
 class OptimizationConfigSnapshot(ContractModel):
@@ -75,11 +127,39 @@ class OptimizationConfigSnapshot(ContractModel):
     max_batch_order_count: PositiveInt
     max_batch_distance_meters: PositiveInt
     max_batch_duration_seconds: PositiveInt
+    geo_grid_max_search_rings: PositiveInt
+    geo_grid_candidate_limit: PositiveInt
+    rider_max_shift_seconds: PositiveInt
+    max_batch_dropoff_separation_meters: PositiveInt
+    dispatch_picking_seconds: PositiveInt
+    dispatch_dropoff_service_seconds: PositiveInt
+    routing_rain_multiplier: Annotated[float, Field(ge=1)]
+    local_road_spacing_meters: PositiveInt
+    local_road_radius_meters: PositiveInt
+    simulated_road_detour_ratio: Annotated[float, Field(gt=1)]
+    simulated_speed_meters_per_second: Annotated[float, Field(gt=0)]
+    simulation_distance_cost_inr_per_km: NonNegativeFloat
+    simulation_rider_cost_inr_per_hour: NonNegativeFloat
+
+
+class SimulationStore(ContractModel):
+    store_id: UUID
+    location: Coordinate
+    inventory: dict[str, NonNegativeInt]
+    load_capacity: PositiveInt
+
+
+class SimulationRider(ContractModel):
+    rider_id: UUID
+    location: Coordinate
+    shift_starts_at_seconds: NonNegativeInt
+    max_order_capacity: PositiveInt
 
 
 class SimulationScenario(ContractModel):
     scenario_id: UUID
     config_version: str
+    algorithm_version: str
     name: str
     description: str
     random_seed: NonNegativeInt
@@ -91,9 +171,12 @@ class SimulationScenario(ContractModel):
     demand_profile: list[DemandWindow]
     road_network_source: str
     travel_time_profile: str
-    disruptions: list[DisruptionRequest]
+    disruptions: list[ScheduledDisruption]
     baseline_policy: BaselinePolicy
     optimization_config: OptimizationConfigSnapshot
+    simulation_seconds_per_wall_second: Annotated[float, Field(ge=60)] | None
+    stores: list[SimulationStore]
+    riders: list[SimulationRider]
 
 
 class KpiSnapshot(ContractModel):
@@ -112,11 +195,39 @@ class KpiSnapshot(ContractModel):
     decision_latency_p50_seconds: NonNegativeFloat | None
     decision_latency_p95_seconds: NonNegativeFloat | None
     decision_latency_max_seconds: NonNegativeFloat | None
+    decision_latency_total_seconds: NonNegativeFloat | None = None
+    decision_latency_per_order_p50_seconds: NonNegativeFloat | None = None
+    decision_latency_per_order_p95_seconds: NonNegativeFloat | None = None
+    decision_latency_per_order_max_seconds: NonNegativeFloat | None = None
+    decision_latency_per_order_seconds: NonNegativeFloat | None = None
+
+    @computed_field
+    @property
+    def average_delivery_time_minutes(self) -> float | None:
+        value = self.average_delivery_time_seconds
+        return value / 60 if value is not None else None
+
+    @computed_field
+    @property
+    def eta_mae_minutes(self) -> float | None:
+        value = self.eta_mae_seconds
+        return value / 60 if value is not None else None
+
+    @computed_field
+    @property
+    def total_distance_km(self) -> float:
+        return self.total_distance_meters / 1000
+
+
+class SimulationDispatch(ContractModel):
+    route: RoutePlan
+    eta_predictions: list[EtaPrediction]
+    decision_reasons: list[DecisionReason]
 
 
 class SimulationRun(ContractModel):
     id: UUID
-    scenario: SimulationScenario
+    scenario: SimulationScenario | None
     status: SimulationRunStatus
     mode: DispatchMode
     algorithm_version: str
@@ -126,6 +237,23 @@ class SimulationRun(ContractModel):
     ended_at: UtcTimestamp | None
     progress_percent: Percent
     kpi_summary: KpiSnapshot | None
+    elapsed_seconds: NonNegativeInt = 0
+    disruptions: list[DisruptionEvent] = Field(default_factory=list)
+    dispatch_sample: SimulationDispatch | None = None
+
+
+class MatchedDeliveryMetrics(ContractModel):
+    average_delivery_time_minutes: NonNegativeFloat | None
+    on_time_delivery_percent: Percent | None
+    eta_mae_minutes: NonNegativeFloat | None
+
+
+class MatchedDeliveryComparison(ContractModel):
+    delivered_order_count: NonNegativeInt
+    eta_order_count: NonNegativeInt
+    baseline: MatchedDeliveryMetrics
+    optimized: MatchedDeliveryMetrics
+    delta_percent: dict[str, float | None]
 
 
 class AnalyticsComparisonResponse(ContractModel):
@@ -134,3 +262,4 @@ class AnalyticsComparisonResponse(ContractModel):
     baseline: KpiSnapshot
     optimized: KpiSnapshot
     delta_percent: dict[str, float | None]
+    matched_deliveries: MatchedDeliveryComparison | None = None

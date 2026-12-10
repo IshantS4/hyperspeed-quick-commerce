@@ -26,6 +26,16 @@
             "title": "Delta Percent",
             "type": "object"
           },
+          "matched_deliveries": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchedDeliveryComparison"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "optimized": {
             "$ref": "#/components/schemas/KpiSnapshot"
           },
@@ -245,6 +255,7 @@
         "additionalProperties": false,
         "properties": {
           "demand_multiplier": {
+            "maximum": 10.0,
             "minimum": 0.0,
             "title": "Demand Multiplier",
             "type": "number"
@@ -585,7 +596,7 @@
         "title": "DispatchPlan",
         "type": "object"
       },
-      "DisruptionEvent": {
+      "DisruptionAdaptation": {
         "additionalProperties": false,
         "properties": {
           "action_taken": {
@@ -600,10 +611,69 @@
             "title": "Affected Entity Ids",
             "type": "array"
           },
+          "affected_order_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Affected Order Count",
+            "type": "integer"
+          },
+          "affected_order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Affected Order Ids",
+            "type": "array"
+          },
+          "affected_route_plan_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Affected Route Plan Ids",
+            "type": "array"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "occurred_at",
+          "action_taken"
+        ],
+        "title": "DisruptionAdaptation",
+        "type": "object"
+      },
+      "DisruptionEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "action_taken": {
+            "title": "Action Taken",
+            "type": "string"
+          },
+          "adaptations": {
+            "items": {
+              "$ref": "#/components/schemas/DisruptionAdaptation"
+            },
+            "title": "Adaptations",
+            "type": "array"
+          },
+          "affected_entity_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Affected Entity Ids",
+            "type": "array"
+          },
           "cell_ids": {
             "items": {
               "type": "string"
             },
+            "maxItems": 1000,
             "title": "Cell Ids",
             "type": "array"
           },
@@ -614,6 +684,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 86400.0,
                 "type": "integer"
               },
               {
@@ -653,8 +724,14 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 500,
             "title": "Sku Ids",
             "type": "array"
+          },
+          "starts_at_seconds": {
+            "minimum": 0.0,
+            "title": "Starts At Seconds",
+            "type": "integer"
           },
           "trigger": {
             "title": "Trigger",
@@ -667,7 +744,9 @@
           "run_id",
           "occurred_at",
           "trigger",
-          "action_taken"
+          "action_taken",
+          "starts_at_seconds",
+          "adaptations"
         ],
         "title": "DisruptionEvent",
         "type": "object"
@@ -680,6 +759,7 @@
               "format": "uuid",
               "type": "string"
             },
+            "maxItems": 1000,
             "title": "Affected Entity Ids",
             "type": "array"
           },
@@ -687,6 +767,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 1000,
             "title": "Cell Ids",
             "type": "array"
           },
@@ -697,6 +778,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 86400.0,
                 "type": "integer"
               },
               {
@@ -721,6 +803,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 500,
             "title": "Sku Ids",
             "type": "array"
           }
@@ -1016,6 +1099,18 @@
       "KpiSnapshot": {
         "additionalProperties": false,
         "properties": {
+          "average_delivery_time_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "title": "Average Delivery Time Minutes"
+          },
           "average_delivery_time_seconds": {
             "anyOf": [
               {
@@ -1076,6 +1171,66 @@
             ],
             "title": "Decision Latency P95 Seconds"
           },
+          "decision_latency_per_order_max_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency Per Order Max Seconds"
+          },
+          "decision_latency_per_order_p50_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency Per Order P50 Seconds"
+          },
+          "decision_latency_per_order_p95_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency Per Order P95 Seconds"
+          },
+          "decision_latency_per_order_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency Per Order Seconds"
+          },
+          "decision_latency_total_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency Total Seconds"
+          },
           "delayed_order_count": {
             "minimum": 0.0,
             "title": "Delayed Order Count",
@@ -1085,6 +1240,18 @@
             "minimum": 0.0,
             "title": "Delivered Order Count",
             "type": "integer"
+          },
+          "eta_mae_minutes": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "readOnly": true,
+            "title": "Eta Mae Minutes"
           },
           "eta_mae_seconds": {
             "anyOf": [
@@ -1146,6 +1313,11 @@
             ],
             "title": "Rider Utilization Percent"
           },
+          "total_distance_km": {
+            "readOnly": true,
+            "title": "Total Distance Km",
+            "type": "number"
+          },
           "total_distance_meters": {
             "minimum": 0.0,
             "title": "Total Distance Meters",
@@ -1172,7 +1344,10 @@
           "eta_mae_seconds",
           "decision_latency_p50_seconds",
           "decision_latency_p95_seconds",
-          "decision_latency_max_seconds"
+          "decision_latency_max_seconds",
+          "average_delivery_time_minutes",
+          "eta_mae_minutes",
+          "total_distance_km"
         ],
         "title": "KpiSnapshot",
         "type": "object"
@@ -1234,6 +1409,99 @@
           "data_mode"
         ],
         "title": "MapOperationsResponse",
+        "type": "object"
+      },
+      "MatchedDeliveryComparison": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/MatchedDeliveryMetrics"
+          },
+          "delivered_order_count": {
+            "minimum": 0.0,
+            "title": "Delivered Order Count",
+            "type": "integer"
+          },
+          "delta_percent": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Delta Percent",
+            "type": "object"
+          },
+          "eta_order_count": {
+            "minimum": 0.0,
+            "title": "Eta Order Count",
+            "type": "integer"
+          },
+          "optimized": {
+            "$ref": "#/components/schemas/MatchedDeliveryMetrics"
+          }
+        },
+        "required": [
+          "delivered_order_count",
+          "eta_order_count",
+          "baseline",
+          "optimized",
+          "delta_percent"
+        ],
+        "title": "MatchedDeliveryComparison",
+        "type": "object"
+      },
+      "MatchedDeliveryMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "average_delivery_time_minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Delivery Time Minutes"
+          },
+          "eta_mae_minutes": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Mae Minutes"
+          },
+          "on_time_delivery_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Time Delivery Percent"
+          }
+        },
+        "required": [
+          "average_delivery_time_minutes",
+          "on_time_delivery_percent",
+          "eta_mae_minutes"
+        ],
+        "title": "MatchedDeliveryMetrics",
         "type": "object"
       },
       "OperationEvent": {
@@ -1302,14 +1570,49 @@
             "title": "Default Store Load Capacity",
             "type": "integer"
           },
+          "dispatch_dropoff_service_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Dispatch Dropoff Service Seconds",
+            "type": "integer"
+          },
+          "dispatch_picking_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Dispatch Picking Seconds",
+            "type": "integer"
+          },
+          "geo_grid_candidate_limit": {
+            "exclusiveMinimum": 0.0,
+            "title": "Geo Grid Candidate Limit",
+            "type": "integer"
+          },
           "geo_grid_cell_size_meters": {
             "exclusiveMinimum": 0.0,
             "title": "Geo Grid Cell Size Meters",
             "type": "integer"
           },
+          "geo_grid_max_search_rings": {
+            "exclusiveMinimum": 0.0,
+            "title": "Geo Grid Max Search Rings",
+            "type": "integer"
+          },
+          "local_road_radius_meters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Local Road Radius Meters",
+            "type": "integer"
+          },
+          "local_road_spacing_meters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Local Road Spacing Meters",
+            "type": "integer"
+          },
           "max_batch_distance_meters": {
             "exclusiveMinimum": 0.0,
             "title": "Max Batch Distance Meters",
+            "type": "integer"
+          },
+          "max_batch_dropoff_separation_meters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Batch Dropoff Separation Meters",
             "type": "integer"
           },
           "max_batch_duration_seconds": {
@@ -1341,6 +1644,11 @@
             "title": "Rider Break Duration Seconds",
             "type": "integer"
           },
+          "rider_max_shift_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rider Max Shift Seconds",
+            "type": "integer"
+          },
           "rider_max_work_before_break_seconds": {
             "exclusiveMinimum": 0.0,
             "title": "Rider Max Work Before Break Seconds",
@@ -1350,6 +1658,31 @@
             "exclusiveMinimum": 0.0,
             "title": "Rider Max Workload Seconds",
             "type": "integer"
+          },
+          "routing_rain_multiplier": {
+            "minimum": 1.0,
+            "title": "Routing Rain Multiplier",
+            "type": "number"
+          },
+          "simulated_road_detour_ratio": {
+            "exclusiveMinimum": 1.0,
+            "title": "Simulated Road Detour Ratio",
+            "type": "number"
+          },
+          "simulated_speed_meters_per_second": {
+            "exclusiveMinimum": 0.0,
+            "title": "Simulated Speed Meters Per Second",
+            "type": "number"
+          },
+          "simulation_distance_cost_inr_per_km": {
+            "minimum": 0.0,
+            "title": "Simulation Distance Cost Inr Per Km",
+            "type": "number"
+          },
+          "simulation_rider_cost_inr_per_hour": {
+            "minimum": 0.0,
+            "title": "Simulation Rider Cost Inr Per Hour",
+            "type": "number"
           },
           "solver_timeout_seconds": {
             "minimum": 0.0,
@@ -1394,7 +1727,20 @@
           "rider_break_duration_seconds",
           "max_batch_order_count",
           "max_batch_distance_meters",
-          "max_batch_duration_seconds"
+          "max_batch_duration_seconds",
+          "geo_grid_max_search_rings",
+          "geo_grid_candidate_limit",
+          "rider_max_shift_seconds",
+          "max_batch_dropoff_separation_meters",
+          "dispatch_picking_seconds",
+          "dispatch_dropoff_service_seconds",
+          "routing_rain_multiplier",
+          "local_road_spacing_meters",
+          "local_road_radius_meters",
+          "simulated_road_detour_ratio",
+          "simulated_speed_meters_per_second",
+          "simulation_distance_cost_inr_per_km",
+          "simulation_rider_cost_inr_per_hour"
         ],
         "title": "OptimizationConfigSnapshot",
         "type": "object"
@@ -2371,12 +2717,96 @@
         "title": "RoutingMode",
         "type": "string"
       },
+      "ScheduledDisruption": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_entity_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Affected Entity Ids",
+            "type": "array"
+          },
+          "cell_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1000,
+            "title": "Cell Ids",
+            "type": "array"
+          },
+          "disruption_type": {
+            "$ref": "#/components/schemas/DisruptionType"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 86400.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "sku_ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 500,
+            "title": "Sku Ids",
+            "type": "array"
+          },
+          "starts_at_seconds": {
+            "minimum": 0.0,
+            "title": "Starts At Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "disruption_type",
+          "starts_at_seconds"
+        ],
+        "title": "ScheduledDisruption",
+        "type": "object"
+      },
       "SimulationCreateRequest": {
         "additionalProperties": false,
         "properties": {
           "baseline_policy": {
             "$ref": "#/components/schemas/BaselinePolicy",
             "default": "nearest_store_first_available_rider"
+          },
+          "demand_profile": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/DemandWindow"
+                },
+                "maxItems": 24,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand Profile"
           },
           "include_demand_surge": {
             "default": true,
@@ -2399,6 +2829,8 @@
             "type": "boolean"
           },
           "name": {
+            "default": "Bengaluru Peak Hour — Demo",
+            "maxLength": 200,
             "minLength": 1,
             "title": "Name",
             "type": "string"
@@ -2407,6 +2839,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 50000.0,
                 "type": "integer"
               },
               {
@@ -2418,6 +2851,7 @@
           "random_seed": {
             "anyOf": [
               {
+                "maximum": 9.223372036854776e+18,
                 "minimum": 0.0,
                 "type": "integer"
               },
@@ -2431,6 +2865,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 1000.0,
                 "type": "integer"
               },
               {
@@ -2443,6 +2878,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 24.0,
                 "type": "integer"
               },
               {
@@ -2451,10 +2887,39 @@
             ],
             "title": "Scenario Duration Hours"
           },
+          "scheduled_disruptions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ScheduledDisruption"
+                },
+                "maxItems": 32,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled Disruptions"
+          },
+          "simulation_seconds_per_wall_second": {
+            "anyOf": [
+              {
+                "maximum": 86400.0,
+                "minimum": 60.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simulation Seconds Per Wall Second"
+          },
           "sku_count": {
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 500.0,
                 "type": "integer"
               },
               {
@@ -2467,6 +2932,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 64.0,
                 "type": "integer"
               },
               {
@@ -2476,10 +2942,67 @@
             "title": "Store Count"
           }
         },
-        "required": [
-          "name"
-        ],
         "title": "SimulationCreateRequest",
+        "type": "object"
+      },
+      "SimulationDispatch": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Decision Reasons",
+            "type": "array"
+          },
+          "eta_predictions": {
+            "items": {
+              "$ref": "#/components/schemas/EtaPrediction"
+            },
+            "title": "Eta Predictions",
+            "type": "array"
+          },
+          "route": {
+            "$ref": "#/components/schemas/RoutePlan"
+          }
+        },
+        "required": [
+          "route",
+          "eta_predictions",
+          "decision_reasons"
+        ],
+        "title": "SimulationDispatch",
+        "type": "object"
+      },
+      "SimulationRider": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "max_order_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Order Capacity",
+            "type": "integer"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "shift_starts_at_seconds": {
+            "minimum": 0.0,
+            "title": "Shift Starts At Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rider_id",
+          "location",
+          "shift_starts_at_seconds",
+          "max_order_capacity"
+        ],
+        "title": "SimulationRider",
         "type": "object"
       },
       "SimulationRun": {
@@ -2493,6 +3016,29 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "dispatch_sample": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationDispatch"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "disruptions": {
+            "items": {
+              "$ref": "#/components/schemas/DisruptionEvent"
+            },
+            "title": "Disruptions",
+            "type": "array"
+          },
+          "elapsed_seconds": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "integer"
           },
           "ended_at": {
             "anyOf": [
@@ -2541,7 +3087,14 @@
             ]
           },
           "scenario": {
-            "$ref": "#/components/schemas/SimulationScenario"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationScenario"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "started_at": {
             "anyOf": [
@@ -2589,6 +3142,10 @@
       "SimulationScenario": {
         "additionalProperties": false,
         "properties": {
+          "algorithm_version": {
+            "title": "Algorithm Version",
+            "type": "string"
+          },
           "baseline_policy": {
             "$ref": "#/components/schemas/BaselinePolicy"
           },
@@ -2609,7 +3166,7 @@
           },
           "disruptions": {
             "items": {
-              "$ref": "#/components/schemas/DisruptionRequest"
+              "$ref": "#/components/schemas/ScheduledDisruption"
             },
             "title": "Disruptions",
             "type": "array"
@@ -2636,6 +3193,13 @@
             "title": "Rider Count",
             "type": "integer"
           },
+          "riders": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationRider"
+            },
+            "title": "Riders",
+            "type": "array"
+          },
           "road_network_source": {
             "title": "Road Network Source",
             "type": "string"
@@ -2650,6 +3214,18 @@
             "title": "Simulation Day Seconds",
             "type": "integer"
           },
+          "simulation_seconds_per_wall_second": {
+            "anyOf": [
+              {
+                "minimum": 60.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simulation Seconds Per Wall Second"
+          },
           "sku_count": {
             "exclusiveMinimum": 0.0,
             "title": "Sku Count",
@@ -2660,6 +3236,13 @@
             "title": "Store Count",
             "type": "integer"
           },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationStore"
+            },
+            "title": "Stores",
+            "type": "array"
+          },
           "travel_time_profile": {
             "title": "Travel Time Profile",
             "type": "string"
@@ -2668,6 +3251,7 @@
         "required": [
           "scenario_id",
           "config_version",
+          "algorithm_version",
           "name",
           "description",
           "random_seed",
@@ -2681,9 +3265,46 @@
           "travel_time_profile",
           "disruptions",
           "baseline_policy",
-          "optimization_config"
+          "optimization_config",
+          "simulation_seconds_per_wall_second",
+          "stores",
+          "riders"
         ],
         "title": "SimulationScenario",
+        "type": "object"
+      },
+      "SimulationStore": {
+        "additionalProperties": false,
+        "properties": {
+          "inventory": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "title": "Inventory",
+            "type": "object"
+          },
+          "load_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Load Capacity",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "location",
+          "inventory",
+          "load_capacity"
+        ],
+        "title": "SimulationStore",
         "type": "object"
       },
       "SlaState": {
@@ -2997,6 +3618,26 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid run state or pairing"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3016,16 +3657,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Compare Runs",
@@ -3896,16 +4527,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "List Simulations",
@@ -3966,16 +4587,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Create Simulation",
@@ -4010,6 +4621,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4029,16 +4650,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Simulation",
@@ -4083,6 +4694,26 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid run state or pairing"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4102,16 +4733,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Inject Disruption",
@@ -4169,6 +4790,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4188,16 +4819,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Simulation Metrics",

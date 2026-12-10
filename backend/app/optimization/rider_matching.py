@@ -183,6 +183,19 @@ def match_riders(
         # Quantize the objective, then prefer aligned ranks of sorted IDs on cost ties.
         tie_break = abs(row - col) / ((len(task_ids) + 1) * (len(rider_ids) + 1))
         matrix[row, col] = round(option.cost * 1_000_000) + tie_break
+    if config.deterministic:
+        try:
+            row_indices, col_indices = linear_sum_assignment(matrix)
+        except ValueError:
+            return fallback("infeasible_assignment_matrix")
+        return MatchingResult(
+            tuple(
+                pairs[task_ids[row], rider_ids[col]]
+                for row, col in zip(row_indices, col_indices, strict=True)
+            ),
+            SolverStatus.OPTIMAL,
+            perf_counter() - start,
+        )
     remaining = config.settings.solver_timeout_seconds - (perf_counter() - start)
     if remaining <= 0:
         return fallback("hungarian_timeout")
