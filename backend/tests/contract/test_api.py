@@ -39,16 +39,6 @@ def test_contract_export_matches_runtime(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("GET", "/dashboard/summary", None),
-        ("GET", "/orders?page=2&page_size=10&status=placed", None),
-        ("POST", "/orders", ORDER),
-        ("GET", f"/orders/{ID}", None),
-        ("GET", f"/orders/{ID}/eta", None),
-        ("GET", "/stores?status=open", None),
-        ("GET", f"/stores/{ID}", None),
-        ("GET", "/riders?status=available", None),
-        ("GET", f"/riders/{ID}", None),
-        ("GET", "/map/operations?south=5&west=176&north=10&east=-176&zoom=12", None),
         ("POST", "/dispatch/optimize", {"mode": "optimized"}),
         ("GET", f"/dispatch/plans/{ID}", None),
         ("POST", "/simulations?mode=baseline", {"name": "Demo"}),

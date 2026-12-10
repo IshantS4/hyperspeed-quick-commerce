@@ -1652,6 +1652,7 @@
         "properties": {
           "quantity": {
             "exclusiveMinimum": 0.0,
+            "maximum": 2147483647.0,
             "title": "Quantity",
             "type": "integer"
           },
@@ -3000,16 +3001,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Dashboard Summary",
@@ -3307,16 +3298,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Map Operations",
@@ -3447,16 +3428,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "List Orders",
@@ -3506,16 +3477,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Create Order",
@@ -3550,6 +3511,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3569,16 +3540,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Order",
@@ -3613,6 +3574,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3632,16 +3603,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Order Eta",
@@ -3724,16 +3685,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "List Riders",
@@ -3768,6 +3719,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3787,16 +3748,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Rider",
@@ -4263,16 +4214,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "List Stores",
@@ -4307,6 +4248,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4326,16 +4277,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Store",

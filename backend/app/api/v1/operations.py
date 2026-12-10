@@ -2,18 +2,32 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from app.api.v1.params import MapViewport
-from app.core.errors import STUB_RESPONSE, not_implemented
+from app.api.v1.params import AppSettings, MapViewport
+from app.core.database import DatabaseSession
+from app.repositories.operations import Viewport
 from app.schemas.operations import DashboardSummaryResponse, MapOperationsResponse
+from app.services.operations import dashboard_summary, map_snapshot
 
-router = APIRouter(tags=["operations"], responses=STUB_RESPONSE)
+router = APIRouter(tags=["operations"])
 
 
 @router.get("/dashboard/summary")
-async def get_dashboard_summary() -> DashboardSummaryResponse:
-    raise not_implemented()
+def get_dashboard_summary(
+    session: DatabaseSession, settings: AppSettings
+) -> DashboardSummaryResponse:
+    return dashboard_summary(session, settings)
 
 
 @router.get("/map/operations")
-async def get_map_operations(viewport: Annotated[MapViewport, Query()]) -> MapOperationsResponse:
-    raise not_implemented()
+def get_map_operations(
+    viewport: Annotated[MapViewport, Query()], session: DatabaseSession
+) -> MapOperationsResponse:
+    bounds = None
+    if (
+        viewport.south is not None
+        and viewport.west is not None
+        and viewport.north is not None
+        and viewport.east is not None
+    ):
+        bounds = Viewport(viewport.south, viewport.west, viewport.north, viewport.east)
+    return map_snapshot(session, bounds)

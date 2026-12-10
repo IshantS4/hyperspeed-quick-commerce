@@ -3,11 +3,17 @@ services:
     build: ./backend
     volumes:
       - ./backend:/app
+      - ./scripts:/scripts:ro
+      - ./docs:/docs
     ports:
       - "127.0.0.1:8000:8000"
     environment:
       DATABASE_URL: postgresql+psycopg://postgres:postgres@postgres:5432/hyperspeed
       REDIS_URL: redis://redis:6379/0
+      PYTHONPATH: /app
+      WATCHFILES_FORCE_POLLING: "true"
+      SIMULATION_DEFAULT_RANDOM_SEED: ${SIMULATION_DEFAULT_RANDOM_SEED:-42}
+      SLA_AT_RISK_WINDOW_SECONDS: ${SLA_AT_RISK_WINDOW_SECONDS:-300}
     depends_on:
       postgres:
         condition: service_healthy

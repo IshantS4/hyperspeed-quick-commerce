@@ -39,7 +39,7 @@ The normal lifecycle is `placed → accepted → picking → ready_for_dispatch 
 
 ## InventoryItem
 
-`id`, `store_id`, and `sku_id` identify a store SKU record. `available_quantity` and `reserved_quantity` are nonnegative SKU counts and `updated_at` is a timestamp. Available-to-promise quantity equals `available_quantity - reserved_quantity` and must be nonnegative.
+`id`, `store_id`, and `sku_id` identify a store SKU record. `available_quantity` and `reserved_quantity` are nonnegative SKU counts and `updated_at` is a timestamp. Available-to-promise quantity equals `available_quantity - reserved_quantity`. PostgreSQL enforces the nonnegative balance and uniqueness of `store_id` with `sku_id`. Acceptance reserves the order quantities and increments store load in one transaction. Pickup consumes the reservation and releases the load. Cancellation before pickup releases reserved units and store load.
 
 ## Rider
 
@@ -58,5 +58,5 @@ The normal lifecycle is `placed → accepted → picking → ready_for_dispatch 
 ## Simulation
 
 - `SimulationScenario` persists a versioned config snapshot with `scenario_id`, `name`, `description`, `random_seed`, `simulation_day_seconds` or calendar range, `store_count`, `rider_count`, `orders_per_day`, `sku_count`, `demand_profile`, `road_network_source`, `travel_time_profile`, `disruptions`, `baseline_policy`, and `optimization_config`.
-- `SimulationRun` records scenario config, algorithm version, start/end times, `SimulationRunStatus`, KPI summary, and reproducibility metadata. New runs receive new IDs.
+- `SimulationRun` records scenario config, algorithm version, start/end times, `SimulationRunStatus`, KPI summary, and reproducibility metadata. New runs receive new IDs. The scenario table stores the versioned scenario config as JSONB. Each run stores its own immutable-by-convention config snapshot, so later scenario changes need not affect historical runs.
 - `KpiSnapshot` records computed measurements. `DisruptionEvent` records a supported disruption, its trigger, affected entities, and action taken.

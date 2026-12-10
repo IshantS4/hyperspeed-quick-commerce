@@ -13,6 +13,7 @@ ERROR_RESPONSES = {
     500: {"model": ErrorResponse, "description": "Unexpected server error"},
 }
 STUB_RESPONSE = {501: {"model": ErrorResponse, "description": "Phase 1 contract stub"}}
+NOT_FOUND_RESPONSE = {404: {"model": ErrorResponse, "description": "Resource not found"}}
 
 
 def not_implemented() -> HTTPException:

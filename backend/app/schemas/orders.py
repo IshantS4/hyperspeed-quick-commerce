@@ -5,6 +5,7 @@ from pydantic import Field, NonNegativeFloat, model_validator
 
 from app.domain.enums import EtaStatus, OrderPriority, OrderStatus
 from app.schemas.common import (
+    MAX_ORDER_ITEM_QUANTITY,
     ContractModel,
     Coordinate,
     NonEmptyString,
@@ -25,6 +26,20 @@ class OrderCreateRequest(ContractModel):
     items: Annotated[list[OrderItem], Field(min_length=1)]
     priority: OrderPriority = OrderPriority.NORMAL
     is_simulated: bool
+
+    def quantities_by_sku(self) -> dict[str, int]:
+        quantities: dict[str, int] = {}
+        for item in self.items:
+            quantities[item.sku_id] = quantities.get(item.sku_id, 0) + item.quantity
+        return quantities
+
+    @model_validator(mode="after")
+    def validate_sku_totals(self) -> Self:
+        if any(
+            quantity > MAX_ORDER_ITEM_QUANTITY for quantity in self.quantities_by_sku().values()
+        ):
+            raise ValueError("Total quantity per SKU exceeds the maximum order item quantity")
+        return self
 
 
 class Order(OrderCreateRequest):

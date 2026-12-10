@@ -20,7 +20,8 @@ Longitude = Annotated[float, Field(ge=-180, le=180)]
 Percent = Annotated[float, Field(ge=0, le=100)]
 UnitRatio = Annotated[float, Field(ge=0, le=1)]
 NonEmptyString = Annotated[str, Field(min_length=1)]
-OrderQuantity = Annotated[int, Field(strict=True, gt=0)]
+MAX_ORDER_ITEM_QUANTITY = 2_147_483_647
+OrderQuantity = Annotated[int, Field(strict=True, gt=0, le=MAX_ORDER_ITEM_QUANTITY)]
 
 
 class ContractModel(BaseModel):

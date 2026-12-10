@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     geo_grid_cell_size_meters: PositiveInt = 500
     reoptimization_interval_seconds: PositiveInt = DEFAULT_PLANNING_WINDOW_SECONDS
     order_sla_seconds: PositiveInt = 1200
+    sla_at_risk_window_seconds: PositiveInt = 300
     solver_timeout_seconds: PositiveFloat = 1.0
     optimization_config_version: str = "1"
     store_travel_time_weight: float = Field(default=0.4, ge=0, le=1)

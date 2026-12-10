@@ -1,9 +1,9 @@
 from typing import Annotated, Self
 
-from fastapi import Depends, Query
+from fastapi import Depends, Query, Request
 from pydantic import Field, PositiveInt, model_validator
 
-from app.core.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE
+from app.core.config import DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, Settings
 from app.schemas.common import ContractModel, Latitude, Longitude
 
 
@@ -37,3 +37,10 @@ def get_pagination(
 
 
 Pagination = Annotated[PaginationParams, Depends(get_pagination)]
+
+
+def get_app_settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+AppSettings = Annotated[Settings, Depends(get_app_settings)]

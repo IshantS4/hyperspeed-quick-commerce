@@ -4,9 +4,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
 from pydantic.json_schema import models_json_schema
+from sqlalchemy.orm import sessionmaker
 
 from app.api.v1 import dispatch, fleet, health, operations, orders, simulation, websocket
 from app.core.config import Settings, get_settings
+from app.core.database import database_engine, database_lifespan
 from app.core.errors import ERROR_RESPONSES, register_error_handlers
 from app.schemas.dispatch import DispatchCandidate, OrderBatch
 from app.schemas.fleet import RiderLocation
@@ -42,14 +44,17 @@ def add_openapi_contract(app: FastAPI, settings: Settings) -> dict[str, Any]:
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     development = settings.app_env == "development"
+    engine = database_engine(settings)
     app = FastAPI(
         title="HyperSpeed Quick Commerce",
         version="0.1.0",
         docs_url="/docs" if development else None,
         redoc_url=None,
         responses=ERROR_RESPONSES,
+        lifespan=database_lifespan(engine),
     )
     app.state.settings = settings
+    app.state.session_factory = sessionmaker(engine)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=[str(settings.frontend_origin).rstrip("/")],

@@ -1,6 +1,6 @@
 # API contract
 
-The [OpenAPI export](openapi.json) defines the Phase 1 REST and WebSocket message schemas, including types, nullability, defaults, and validation rules. The API serves `/openapi.json` and enables interactive `/docs` in development. Generate frontend types with `npm --prefix frontend run generate:api` from the repository root.
+The [OpenAPI export](openapi.json) defines the REST and WebSocket message schemas, including types, nullability, defaults, and validation rules. The API serves `/openapi.json` and enables interactive `/docs` in development. Generate frontend types with `npm --prefix frontend run generate:api` from the repository root.
 
 ## REST contract
 
@@ -139,7 +139,7 @@ The backend creates the order ID and sets the initial status. This example shows
 - Dispatch returns a plan with `dispatch_plan_id`, `created_at`, `planning_window_seconds`, `assignments`, `unassigned_order_ids`, reasons for unassigned orders, and `is_simulated`. Each plan assignment includes `order_ids`, `store_id`, `rider_id`, `batch_id`, `route_plan_id`, `predicted_eta_at`, `estimated_delivery_time_seconds`, `estimated_distance_meters`, and `decision_reasons`.
 - Simulation reads expose run status, persisted scenario configuration, results, and KPI snapshots as applicable. Disruption injection targets an active run and supports the values in `DisruptionType`. Comparisons use the documented [KPI formulas and cohorts](SIMULATION_AND_BENCHMARKS.md#kpi-definitions).
 
-### Phase 1 behavior and request parameters
+### Phase 2 behavior and request parameters
 
 Health returns HTTP 200 and a snapshot of the most recent probe results. PostgreSQL must accept a connection and execute `SELECT 1`, Redis must answer `PING`, and enabled OSRM must return an `Ok` response with a waypoint from its nearest-road service. The dependency status values are `available`, `unavailable`, and `disabled` (OSRM only). The overall status is `degraded` when a required or enabled service is unavailable. `ready` is true when PostgreSQL is available. A readiness consumer must inspect the body.
 
@@ -155,7 +155,7 @@ Health returns HTTP 200 and a snapshot of the most recent probe results. Postgre
 }
 ```
 
-The other REST operations validate input and return HTTP 501 with `NOT_IMPLEMENTED`. OpenAPI also describes their eventual successful responses. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`, and unknown paths yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
+Orders, stores, riders, dashboard and map operations read and write PostgreSQL. Dispatch, simulation and analytics operations validate input and return HTTP 501 with `NOT_IMPLEMENTED`. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`. Missing orders, stores, riders and paths yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
 
 | Operation | Request schema or parameters | Success response in OpenAPI |
 |---|---|---|
@@ -179,11 +179,19 @@ The other REST operations validate input and return HTTP 501 with `NOT_IMPLEMENT
 | Simulation metrics | `run_id`, `page`, `page_size` | 200 paginated `KpiSnapshot` |
 | Analytics comparison | `baseline_run_id`, `optimized_run_id` | 200 `AnalyticsComparisonResponse` |
 
-Pagination starts at page 1 and defaults to 50 items per page with a maximum of 100. Order `sla_state` can be `within_sla`, `at_risk`, or `breached`. Supply all four map bounds together if using a viewport. A longitude interval may cross the antimeridian when `west > east`.
+Pagination starts at page 1 and defaults to 50 items per page with a maximum of 100. Orders sort by newest placement first, with the order ID as a tie-breaker. Stores and riders sort by display code. Order `zone` matches `delivery_address_label` case-insensitively.
+
+Order creation combines repeated SKU entries by summing their integer quantities, with a maximum of 2,147,483,647 per SKU. New orders start at `placed` with a server-calculated SLA deadline and a null ETA with `eta_status: pending`. Stock is reserved when an order is accepted at a specific store. ETA reads use the latest saved prediction. Terminal orders without a prediction report `unavailable`.
+
+For active orders, `breached` means the deadline has passed. `at_risk` means the deadline is still open and either within `SLA_AT_RISK_WINDOW_SECONDS` (300 seconds by default) or earlier than the latest predicted arrival. The remaining active orders are `within_sla`. Delivered orders are classified by actual delivery time. Cancelled orders are excluded from SLA-filtered results.
+
+Supply all four map bounds together when using a viewport. Points on a boundary are included, and `west > east` crosses the antimeridian. The map returns active orders and their saved routes, scoped to routes with at least one stop in the viewport when bounds are supplied. `geo_grid_cells` is empty in Phase 2.
+
+Dashboard `orders_per_hour` counts placements over the preceding hour, `delayed_order_count` counts active orders past SLA, and `average_eta_seconds` averages remaining time for active orders with forecasts, floored at zero per order. `rider_utilization_percent` is the share of non-offline riders whose recorded status is `assigned` or `on_delivery`, and is null when no riders are online. Dashboard and map snapshots that include demo records report `data_mode: simulation`.
 
 Simulation `mode` defaults to `optimized`. Omitted or null numeric simulation settings are reserved for the corresponding `SIMULATION_DEFAULT_*` server settings. Disruption requests require `disruption_type`, with optional `duration_seconds`, `multiplier`, `affected_entity_ids`, `sku_ids`, and `cell_ids`. Store `current_load` and `load_capacity` both count orders. ETA `confidence` is a unitless 0–1 value when available.
 
-From the frontend, call `apiClient.GET('/api/v1/health')` for service status or `apiClient.GET('/api/v1/orders', { params: { query: { page: 1, status: 'placed' } } })` for an example of typed filtering. During Phase 1, the latter raises an `ApiRequestError` with status 501 and the standard error object.
+From the frontend, call `apiClient.GET('/api/v1/health')` for service status or `apiClient.GET('/api/v1/orders', { params: { query: { page: 1, status: 'placed' } } })` to retrieve the first page of placed orders.
 
 ## WebSocket contract
 
