@@ -6,9 +6,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.core.config import DEFAULT_RIDER_COUNT, DEFAULT_SKU_COUNT, DEFAULT_STORE_COUNT, Settings
-from app.domain.enums import OrderPriority, OrderStatus, RiderStatus, StoreStatus
+from app.domain.enums import OperationEvent, OrderPriority, OrderStatus, RiderStatus, StoreStatus
 from app.models import InventoryItem, Order, OrderItem, Rider, RiderLocation, Store
 from app.models.base import utc_now
+from app.realtime.events import operation, queue_operation_events
 
 BENGALURU_ZONES = (
     ("Indiranagar", 12.9784, 77.6408),
@@ -94,6 +95,7 @@ def seed_stores(
 
 def seed_riders(session: Session, settings: Settings, stores: list[Store], anchor: datetime) -> int:
     count = max(settings.simulation_default_rider_count, DEFAULT_RIDER_COUNT)
+    messages = []
     for index in range(count):
         key = f"rider:{index}"
         rider_id = demo_id(key)
@@ -142,6 +144,19 @@ def seed_riders(session: Session, settings: Settings, stores: list[Store], ancho
                 recorded_at=anchor,
             )
         )
+        messages.extend(
+            (
+                operation(
+                    OperationEvent.RIDER_LOCATION_UPDATED,
+                    rider_id=rider_id,
+                    location={"latitude": latitude, "longitude": longitude},
+                    heading_degrees=heading,
+                    recorded_at=anchor,
+                ),
+                operation(OperationEvent.RIDER_STATUS_UPDATED, rider_id=rider_id, status=status),
+            )
+        )
+    queue_operation_events(session, messages)
     return count
 
 

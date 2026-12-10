@@ -18,7 +18,7 @@ flowchart LR
     GRID -.-> REDIS["Optional Redis Geo-Grid snapshots"]
 ```
 
-FastAPI handles request validation and response serialization. Application services orchestrate order creation, assignment, ETA, simulation, and reads. Domain services enforce constraints and compute dispatch decisions. Repositories manage SQLAlchemy persistence and Alembic migrations. Phase 3 dispatch holds order, rider, store and SKU locks during planning and writes the plan in that transaction. PostgreSQL delivers the queued dispatch notifications to WebSocket listeners after commit.
+FastAPI handles request validation and response serialization. Application services orchestrate order creation, assignment, ETA, simulation, and reads. Domain services enforce constraints and compute dispatch decisions. Repositories manage SQLAlchemy persistence and Alembic migrations. Dispatch holds order, rider, store and SKU locks during planning and writes the plan in that transaction. PostgreSQL releases operations notifications after commit. Each backend maintains one PostgreSQL listener per process. It relays committed events through Redis pub/sub and broadcasts locally during a Redis outage.
 
 The frontend loads versioned REST snapshots, renders decisions and KPIs, and sends user intent. It refreshes snapshots on WebSocket reconnect or sequence gaps and marks stale data while disconnected. Route overlays use backend geometry when available.
 

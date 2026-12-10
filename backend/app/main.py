@@ -11,9 +11,10 @@ from app.api.v1 import dispatch, fleet, health, operations, orders, simulation, 
 from app.core.config import Settings, get_settings
 from app.core.database import database_engine, database_lifespan
 from app.core.errors import ERROR_RESPONSES, register_error_handlers
+from app.realtime.stream import OperationsStream
 from app.schemas.dispatch import DispatchCandidate, OrderBatch
 from app.schemas.fleet import RiderLocation
-from app.schemas.operations import OperationsEvent
+from app.schemas.operations import OPERATIONS_EVENT_DATA, OperationsEvent
 from app.simulation.worker import SimulationWorker
 
 
@@ -27,6 +28,10 @@ def add_openapi_contract(app: FastAPI, settings: Settings) -> dict[str, Any]:
                 (OrderBatch, "serialization"),
                 (RiderLocation, "serialization"),
                 (OperationsEvent, "serialization"),
+                *(
+                    (model, "serialization")
+                    for model in dict.fromkeys(OPERATIONS_EVENT_DATA.values())
+                ),
             ],
             ref_template="#/components/schemas/{model}",
         )
@@ -36,6 +41,10 @@ def add_openapi_contract(app: FastAPI, settings: Settings) -> dict[str, Any]:
         document["x-websocket"] = {
             f"{settings.api_v1_prefix}/ws/operations": {
                 "message": {"$ref": "#/components/schemas/OperationsEvent"},
+                "event_data": {
+                    event.value: {"$ref": f"#/components/schemas/{model.__name__}"}
+                    for event, model in OPERATIONS_EVENT_DATA.items()
+                },
                 "unavailable_close_code": 1013,
             }
         }
@@ -51,13 +60,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         async with database_lifespan(engine)(app):
-            worker = SimulationWorker(app.state.session_factory)
-            app.state.simulation_worker = worker
-            worker.start()
-            try:
-                yield
-            finally:
-                worker.stop()
+            factory = app.state.session_factory
+            stream = OperationsStream(factory, settings)
+            app.state.operations_stream = stream
+            async with stream.running():
+                worker = SimulationWorker(factory)
+                app.state.simulation_worker = worker
+                worker.start()
+                try:
+                    yield
+                finally:
+                    worker.stop()
 
     app = FastAPI(
         title="HyperSpeed Quick Commerce",

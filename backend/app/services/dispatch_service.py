@@ -428,6 +428,7 @@ def optimize_dispatch(
     if payload.simulation_run_id and not session.get(SimulationRun, payload.simulation_run_id):
         raise SimulationRunNotFound("Simulation run does not exist")
     snapshot = load_snapshot(session, payload)
+    original_store_loads = {store.id: store.current_load for store in snapshot.stores.values()}
     now = utc_now()
     rain = active_rain_multiplier(
         session, payload.simulation_run_id, now, settings.routing_rain_multiplier
@@ -494,5 +495,13 @@ def optimize_dispatch(
     record.unassigned_orders = [order.model_dump(mode="json") for order in snapshot.unassigned]
     session.flush()
     plan = plan_response(record)
-    queue_dispatch_events(session, plan)
+    queue_dispatch_events(
+        session,
+        plan,
+        {
+            store.id: store.current_load
+            for store in snapshot.stores.values()
+            if store.current_load != original_store_loads[store.id]
+        },
+    )
     return plan

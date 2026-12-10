@@ -441,6 +441,29 @@ export interface components {
              */
             store_id: string;
         };
+        /** DispatchAssignmentEventData */
+        DispatchAssignmentEventData: {
+            /**
+             * Dispatch Plan Id
+             * Format: uuid
+             */
+            dispatch_plan_id: string;
+            /**
+             * Rider Id
+             * Format: uuid
+             */
+            rider_id: string;
+            /**
+             * Route Plan Id
+             * Format: uuid
+             */
+            route_plan_id: string;
+            /**
+             * Store Id
+             * Format: uuid
+             */
+            store_id: string;
+        };
         /** DispatchCandidate */
         DispatchCandidate: {
             geo_grid_cell: components["schemas"]["GeoGridReference"];
@@ -512,6 +535,14 @@ export interface components {
             /** Unassigned Orders */
             unassigned_orders: components["schemas"]["UnassignedOrder"][];
         };
+        /** DispatchPlanEventData */
+        DispatchPlanEventData: {
+            /**
+             * Dispatch Plan Id
+             * Format: uuid
+             */
+            dispatch_plan_id: string;
+        };
         /** DisruptionAdaptation */
         DisruptionAdaptation: {
             /** Action Taken */
@@ -569,6 +600,25 @@ export interface components {
             starts_at_seconds: number;
             /** Trigger */
             trigger: string;
+        };
+        /** DisruptionEventData */
+        DisruptionEventData: {
+            disruption_type: components["schemas"]["DisruptionType"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /**
+             * Trigger
+             * @enum {string}
+             */
+            trigger: "live" | "scheduled";
         };
         /** DisruptionRequest */
         DisruptionRequest: {
@@ -958,12 +1008,33 @@ export interface components {
             is_simulated: boolean;
             order: components["schemas"]["Order"];
         };
+        /** OrderEtaEventData */
+        OrderEtaEventData: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Run Id
+             * @default null
+             */
+            run_id: string | null;
+        };
         /** OrderEtaResponse */
         OrderEtaResponse: {
             eta: components["schemas"]["EtaPrediction"] | null;
             eta_status: components["schemas"]["EtaStatus"];
             /** Is Simulated */
             is_simulated: boolean;
+        };
+        /** OrderEventData */
+        OrderEventData: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
         };
         /** OrderItem */
         OrderItem: {
@@ -982,6 +1053,15 @@ export interface components {
          * @enum {string}
          */
         OrderStatus: "placed" | "accepted" | "picking" | "ready_for_dispatch" | "assigned" | "picked_up" | "out_for_delivery" | "delivered" | "cancelled";
+        /** OrderStatusEventData */
+        OrderStatusEventData: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            status: components["schemas"]["OrderStatus"];
+        };
         /** PaginationEnvelope[KpiSnapshot] */
         PaginationEnvelope_KpiSnapshot_: {
             /** Items */
@@ -1143,6 +1223,28 @@ export interface components {
          * @enum {string}
          */
         RiderStatus: "available" | "assigned" | "on_delivery" | "on_break" | "offline";
+        /** RiderStatusEventData */
+        RiderStatusEventData: {
+            /**
+             * Rider Id
+             * Format: uuid
+             */
+            rider_id: string;
+            status: components["schemas"]["RiderStatus"];
+        };
+        /** RouteEventData */
+        RouteEventData: {
+            /**
+             * Route Plan Id
+             * Format: uuid
+             */
+            route_plan_id: string;
+            /**
+             * Run Id
+             * @default null
+             */
+            run_id: string | null;
+        };
         /** RoutePlan */
         RoutePlan: {
             /**
@@ -1270,6 +1372,40 @@ export interface components {
             eta_predictions: components["schemas"]["EtaPrediction"][];
             route: components["schemas"]["RoutePlan"];
         };
+        /** SimulationEventData */
+        SimulationEventData: {
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            status: components["schemas"]["SimulationRunStatus"];
+        };
+        /** SimulationMetricsEventData */
+        SimulationMetricsEventData: {
+            /**
+             * Recorded At
+             * Format: date-time
+             */
+            recorded_at: string;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
+        /** SimulationProgressEventData */
+        SimulationProgressEventData: {
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /** Progress Percent */
+            progress_percent: number;
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+        };
         /** SimulationRider */
         SimulationRider: {
             location: components["schemas"]["Coordinate"];
@@ -1386,6 +1522,24 @@ export interface components {
          * @enum {string}
          */
         SlaState: "within_sla" | "at_risk" | "breached";
+        /** SlaWarningEventData */
+        SlaWarningEventData: {
+            /**
+             * Order Id
+             * Format: uuid
+             */
+            order_id: string;
+            /**
+             * Sla Deadline At
+             * Format: date-time
+             */
+            sla_deadline_at: string;
+            /**
+             * Sla State
+             * @enum {string}
+             */
+            sla_state: "at_risk" | "breached";
+        };
         /**
          * SolverStatus
          * @enum {string}
@@ -1457,6 +1611,37 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** StoreEventData */
+        StoreEventData: {
+            /**
+             * Dispatch Plan Id
+             * @default null
+             */
+            dispatch_plan_id: string | null;
+            /**
+             * Store Id
+             * Format: uuid
+             */
+            store_id: string;
+        };
+        /** StoreLoadEventData */
+        StoreLoadEventData: {
+            /**
+             * Current Load
+             * @default null
+             */
+            current_load: number | null;
+            /**
+             * Dispatch Plan Id
+             * @default null
+             */
+            dispatch_plan_id: string | null;
+            /**
+             * Store Id
+             * Format: uuid
+             */
+            store_id: string;
         };
         /** StoreScore */
         StoreScore: {

@@ -3,7 +3,6 @@ from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
-from app.core.config import Settings
 from app.models.simulation import SimulationRun, SimulationScenario
 
 PREFIX = "/api/v1"
@@ -107,9 +106,6 @@ def test_paired_runs_history_metrics_and_comparison(client, db_engine):
 
 
 def test_live_disruptions_publish_only_visible_committed_records(client):
-    client.app.state.settings = client.app.state.settings.model_copy(
-        update={"database_url": Settings().database_url}
-    )
     with client.websocket_connect(f"{PREFIX}/ws/operations") as socket:
         run = create(client, simulation_seconds_per_wall_second=600, scheduled_disruptions=[])
         run_id = run["id"]
@@ -130,19 +126,29 @@ def test_live_disruptions_publish_only_visible_committed_records(client):
             assert event["trigger"] == "live"
             ids.add(event["id"])
         seen = set()
-        for _ in range(30):
+        event_names = {"simulation.started"}
+        for _ in range(120):
             update = socket.receive_json()
+            if update["data"].get("run_id") == run_id:
+                event_names.add(update["event"])
             if (
                 update["event"] == "simulation.disruption_triggered"
                 and update["data"].get("run_id") == run_id
             ):
-                event_id = update["data"]["disruption_event_id"]
+                event_id = update["data"]["id"]
                 seen.add(event_id)
                 saved = client.get(f"{RUNS}/{run_id}").json()["disruptions"]
                 assert event_id in {row["id"] for row in saved}
-                if seen == ids:
-                    break
+            if update["event"] == "simulation.completed" and update["data"].get("run_id") == run_id:
+                break
         assert seen == ids
+        assert {
+            "simulation.started",
+            "simulation.disruption_triggered",
+            "simulation.progress_updated",
+            "simulation.metrics_updated",
+            "simulation.completed",
+        } <= event_names
         completed = wait_for_status(client, run_id, "completed")
         assert {event["id"] for event in completed["disruptions"]} == ids
         assert all(len(event["adaptations"]) >= 2 for event in completed["disruptions"])

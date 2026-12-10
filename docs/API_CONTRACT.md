@@ -239,7 +239,7 @@ For typed clients, call `apiClient.POST('/api/v1/dispatch/optimize', { body: { m
 
 ## WebSocket contract
 
-Connect to `WS /api/v1/ws/operations` for committed dispatch plan, assignment, route, store, rider and order updates. Fetch the corresponding REST resource using the IDs in the event data. Sequence numbers start at 1 per connection. On reconnect, refresh the REST state to recover missed updates. The server closes with code 1013 if the PostgreSQL notification feed is unavailable.
+Connect to `WS /api/v1/ws/operations` for committed order, fleet, dispatch, simulation and SLA updates. Fetch the corresponding REST resource using the IDs in the event data. Sequence numbers start at 1 per connection. On reconnect, refresh the REST state to recover missed updates. The server closes with code 1013 if the PostgreSQL notification feed is unavailable or the connection cannot keep up.
 
 Every message uses this envelope.
 
@@ -248,7 +248,7 @@ Every message uses this envelope.
   "event": "order.created",
   "occurred_at": "2026-12-06T08:30:00Z",
   "sequence": 101,
-  "data": {}
+  "data": {"order_id": "d9542771-df09-49b5-b5e2-0f1c2b7dd281"}
 }
 ```
 
@@ -271,14 +271,31 @@ The initial event vocabulary is fixed.
 - `simulation.completed`
 - `sla.warning`
 
+### Event data
+
+| Event | Required `data` fields | Optional fields |
+|---|---|---|
+| `order.created` | `order_id` | |
+| `order.status_updated` | `order_id`, `status` | |
+| `order.eta_updated` | `order_id` | `run_id` |
+| `store.load_updated` | `store_id` | `current_load`, `dispatch_plan_id` |
+| `store.inventory_updated` | `store_id` | `dispatch_plan_id` |
+| `rider.location_updated` | `rider_id`, `location`, `heading_degrees`, `recorded_at` | |
+| `rider.status_updated` | `rider_id`, `status` | |
+| `dispatch.plan_created` | `dispatch_plan_id` | |
+| `dispatch.assignment_updated` | `dispatch_plan_id`, `store_id`, `rider_id`, `route_plan_id` | |
+| `route.updated` | `route_plan_id` | `run_id` |
+| `simulation.started`, `simulation.completed` | `run_id`, `status` | |
+| `simulation.progress_updated` | `run_id`, `progress_percent`, `elapsed_seconds` | |
+| `simulation.disruption_triggered` | `run_id`, `id`, `disruption_type`, `trigger` | |
+| `simulation.metrics_updated` | `run_id`, `recorded_at` | |
+| `sla.warning` | `order_id`, `sla_state`, `sla_deadline_at` | |
+
+Each event's `data` schema is referenced under `x-websocket.event_data` in the OpenAPI export. The SLA monitor checks committed active orders about every five seconds and emits a warning when an order enters `at_risk` or `breached`. It can re-emit current warnings after a backend restart.
+
 ### Delivery and recovery
 
-- Event names use lowercase dot-separated nouns/actions exactly as above.
-- Every event has a UTC `occurred_at` and monotonically increasing `sequence` within the chosen stream scope, where feasible.
-- The event `data` must use the same snake_case field names as REST schemas.
-- Publish state changes after the database transaction commits.
-- Frontend must tolerate duplicate/reordered events and refresh REST state if it detects a sequence gap.
-- Keep credentials and secrets out of event payloads.
+PostgreSQL releases queued events on commit. Redis pub/sub distributes committed events. A backend process broadcasts committed events to its own connections when Redis is unavailable. The stream resumes Redis delivery when it reconnects. Every event has a UTC `occurred_at` and an increasing per-connection `sequence`. The server accepts only the documented event fields. Simulation disruption events identify the disruption with `data.id`, matching the REST `DisruptionEvent.id`.
 
 Load a REST snapshot on startup and after reconnect before applying fresh events. Show stale state during disconnection and retry with bounded exponential backoff.
 

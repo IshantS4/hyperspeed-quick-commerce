@@ -168,10 +168,10 @@ def test_dispatch_failure_rolls_back_every_write(client, db_engine, monkeypatch)
     order_ids = [place_order(client, x=550), place_order(client, x=590)]
     queue_events = dispatch_service.queue_dispatch_events
 
-    def fail_after_flush(_session, plan):
+    def fail_after_flush(_session, plan, store_loads):
         assert len(plan.assignments) == 1
         assert plan.assignments[0].batch_id is not None
-        queue_events(_session, plan)
+        queue_events(_session, plan, store_loads)
         raise RuntimeError("Injected after plan, ETA, and reservation were flushed")
 
     monkeypatch.setattr(dispatch_service, "queue_dispatch_events", fail_after_flush)
@@ -261,8 +261,6 @@ def test_dispatch_scope_and_not_found(client, db_engine) -> None:
 
 
 def test_socket_receives_committed_plan_and_order_events(client, db_engine) -> None:
-    # Use the same database URL as the PostgreSQL integration fixture.
-    client.app.state.settings = Settings()
     seed_fleet(db_engine)
     order_id = place_order(client)
     with client.websocket_connect(PREFIX + "/ws/operations") as socket:
@@ -273,7 +271,16 @@ def test_socket_receives_committed_plan_and_order_events(client, db_engine) -> N
         assert client.get(f"{PREFIX}/dispatch/plans/{plan['dispatch_plan_id']}").status_code == 200
         received = [event] + [socket.receive_json() for _ in range(7)]
         assert [event["sequence"] for event in received] == list(range(1, 9))
-        assert received[-1]["event"] == "order.eta_updated"
+        assert [event["event"] for event in received] == [
+            "dispatch.plan_created",
+            "dispatch.assignment_updated",
+            "route.updated",
+            "rider.status_updated",
+            "store.load_updated",
+            "store.inventory_updated",
+            "order.status_updated",
+            "order.eta_updated",
+        ]
         assert received[-1]["data"]["order_id"] == order_id
 
 

@@ -9,8 +9,27 @@ from app.core.config import Settings
 from app.integrations import health as dependencies
 from app.main import create_app
 from app.schemas.common import ErrorResponse
+from app.schemas.operations import OperationsEvent
 
 PREFIX = "/api/v1"
+OPERATION_EVENTS = {
+    "order.created",
+    "order.status_updated",
+    "order.eta_updated",
+    "store.load_updated",
+    "store.inventory_updated",
+    "rider.location_updated",
+    "rider.status_updated",
+    "dispatch.plan_created",
+    "dispatch.assignment_updated",
+    "route.updated",
+    "simulation.started",
+    "simulation.progress_updated",
+    "simulation.disruption_triggered",
+    "simulation.metrics_updated",
+    "simulation.completed",
+    "sla.warning",
+}
 EXPORTED_SPEC = Path(__file__).resolve().parents[3] / "docs" / "openapi.json"
 ORDER = {
     "customer_location": {"latitude": 12.9716, "longitude": 77.5946},
@@ -33,6 +52,29 @@ def test_contract_export_matches_runtime(client: TestClient) -> None:
     assert len(response.json()["paths"]) == 17
     assert sum(len(operations) for operations in response.json()["paths"].values()) == 19
     assert client.get("/docs").status_code == 200
+    document = response.json()
+    socket = document["x-websocket"][f"{PREFIX}/ws/operations"]
+    assert set(socket["event_data"]) == OPERATION_EVENTS
+    assert set(document["components"]["schemas"]["OperationEvent"]["enum"]) == OPERATION_EVENTS
+    assert set(document["components"]["schemas"]["OperationsEvent"]["required"]) == {
+        "event",
+        "occurred_at",
+        "sequence",
+        "data",
+    }
+
+
+@pytest.mark.parametrize("extra", [{"orderId": "camelCase"}, {"redis_url": "secret"}])
+def test_socket_event_payload_rejects_unknown_fields(extra) -> None:
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        OperationsEvent(
+            event="order.created",
+            occurred_at="2026-12-06T08:30:00Z",
+            sequence=1,
+            data={"order_id": "d9542771-df09-49b5-b5e2-0f1c2b7dd281", **extra},
+        )
 
 
 @pytest.mark.parametrize(
@@ -142,7 +184,7 @@ def test_socket_reports_database_outage(client: TestClient, monkeypatch) -> None
         raise psycopg.OperationalError("Database unavailable")
 
     monkeypatch.setattr(psycopg.AsyncConnection, "connect", unavailable)
-    with client.websocket_connect(PREFIX + "/ws/operations") as websocket:
+    with client, client.websocket_connect(PREFIX + "/ws/operations") as websocket:
         message = websocket.receive()
     assert message["type"] == "websocket.close"
     assert message["code"] == 1013

@@ -12,9 +12,10 @@ from app.domain.enums import OperationEvent, SimulationRunStatus
 from app.metrics.kpi import delivered_outcomes
 from app.models import simulation as models
 from app.models.base import utc_now
-from app.realtime.dispatch_events import queue_operation_events
+from app.realtime.events import operation, queue_operation_events
+from app.schemas.operations import OperationsNotice
 from app.schemas.simulation import ScheduledDisruption
-from app.services.simulation import QUEUED_ACTION, operation, read_scenario
+from app.services.simulation import QUEUED_ACTION, read_scenario
 
 from .engine import PREVIEW_LIMIT, SimulationEngine
 from .generator import ALGORITHM_VERSION
@@ -84,7 +85,11 @@ class SimulationWorker:
                     run.started_at = utc_now()
                     queue_operation_events(
                         session,
-                        [operation(OperationEvent.SIMULATION_STARTED, run.id, status=run.status)],
+                        [
+                            operation(
+                                OperationEvent.SIMULATION_STARTED, run_id=run.id, status=run.status
+                            )
+                        ],
                     )
                     run_id = run.id
                 else:
@@ -107,7 +112,11 @@ class SimulationWorker:
                 run.ended_at = utc_now()
                 queue_operation_events(
                     session,
-                    [operation(OperationEvent.SIMULATION_COMPLETED, run.id, status=run.status)],
+                    [
+                        operation(
+                            OperationEvent.SIMULATION_COMPLETED, run_id=run.id, status=run.status
+                        )
+                    ],
                 )
 
     def run(self, run_id: UUID) -> None:
@@ -167,13 +176,13 @@ class SimulationWorker:
                         (
                             operation(
                                 OperationEvent.SIMULATION_PROGRESS_UPDATED,
-                                run_id,
+                                run_id=run_id,
                                 progress_percent=run.progress_percent,
                                 elapsed_seconds=target,
                             ),
                             operation(
                                 OperationEvent.SIMULATION_METRICS_UPDATED,
-                                run_id,
+                                run_id=run_id,
                                 recorded_at=metrics.recorded_at.isoformat(),
                             ),
                         )
@@ -189,7 +198,9 @@ class SimulationWorker:
                     now = utc_now()
                     run.ended_at = max(now, run.started_at or now)
                     messages.append(
-                        operation(OperationEvent.SIMULATION_COMPLETED, run_id, status=run.status)
+                        operation(
+                            OperationEvent.SIMULATION_COMPLETED, run_id=run_id, status=run.status
+                        )
                     )
                 queue_operation_events(session, messages)
             offset = target
@@ -214,7 +225,7 @@ class SimulationWorker:
             engine.schedule_disruption(config, row.id, row.trigger)
 
     @staticmethod
-    def persist_adaptations(session: Session, engine: SimulationEngine) -> list[dict[str, object]]:
+    def persist_adaptations(session: Session, engine: SimulationEngine) -> list[OperationsNotice]:
         messages = []
         for event_id in sorted(engine.changed_disruptions):
             event = engine.events_by_id[event_id]
@@ -229,18 +240,18 @@ class SimulationWorker:
             messages.append(
                 operation(
                     OperationEvent.SIMULATION_DISRUPTION_TRIGGERED,
-                    engine.run_id,
-                    disruption_event_id=str(event.id),
+                    run_id=engine.run_id,
+                    id=event.id,
+                    disruption_type=event.disruption_type,
                     trigger=event.trigger,
-                    action_taken=event.adaptations[-1].action_taken,
                 )
             )
         messages.extend(
-            operation(OperationEvent.ROUTE_UPDATED, engine.run_id, route_plan_id=str(route_id))
+            operation(OperationEvent.ROUTE_UPDATED, run_id=engine.run_id, route_plan_id=route_id)
             for route_id in sorted(engine.refreshed_routes)[:PREVIEW_LIMIT]
         )
         messages.extend(
-            operation(OperationEvent.ORDER_ETA_UPDATED, engine.run_id, order_id=str(order_id))
+            operation(OperationEvent.ORDER_ETA_UPDATED, run_id=engine.run_id, order_id=order_id)
             for order_id in sorted(engine.refreshed_orders)[:PREVIEW_LIMIT]
         )
         engine.changed_disruptions.clear()

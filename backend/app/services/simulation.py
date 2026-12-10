@@ -8,8 +8,7 @@ from app.core.config import Settings
 from app.domain.enums import DispatchMode, OperationEvent, SimulationRunStatus
 from app.metrics.kpi import DeliveredOutcome, matched_delivery_comparison, percentage_deltas
 from app.models import simulation as models
-from app.models.base import utc_now
-from app.realtime.dispatch_events import queue_operation_events
+from app.realtime.events import operation, queue_operation_events
 from app.schemas import simulation as schemas
 from app.schemas.common import PaginationEnvelope
 from app.simulation.engine import timestamp
@@ -212,22 +211,14 @@ def inject(
         [
             operation(
                 OperationEvent.SIMULATION_DISRUPTION_TRIGGERED,
-                run_id,
-                disruption_event_id=str(event.id),
+                run_id=run_id,
+                id=event.id,
+                disruption_type=event.disruption_type,
                 trigger=event.trigger,
-                action_taken=event.action_taken,
             )
         ],
     )
     return response
-
-
-def operation(event: OperationEvent, run_id: UUID, **data: object) -> dict[str, object]:
-    return {
-        "event": event.value,
-        "occurred_at": utc_now().isoformat(),
-        "data": {"run_id": str(run_id), **data},
-    }
 
 
 def effective_input(session: Session, run: models.SimulationRun) -> dict:

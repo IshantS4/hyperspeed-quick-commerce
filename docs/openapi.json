@@ -384,6 +384,39 @@
         "title": "DispatchAssignment",
         "type": "object"
       },
+      "DispatchAssignmentEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "dispatch_plan_id": {
+            "format": "uuid",
+            "title": "Dispatch Plan Id",
+            "type": "string"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "route_plan_id": {
+            "format": "uuid",
+            "title": "Route Plan Id",
+            "type": "string"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dispatch_plan_id",
+          "store_id",
+          "rider_id",
+          "route_plan_id"
+        ],
+        "title": "DispatchAssignmentEventData",
+        "type": "object"
+      },
       "DispatchCandidate": {
         "additionalProperties": false,
         "properties": {
@@ -596,6 +629,21 @@
         "title": "DispatchPlan",
         "type": "object"
       },
+      "DispatchPlanEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "dispatch_plan_id": {
+            "format": "uuid",
+            "title": "Dispatch Plan Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dispatch_plan_id"
+        ],
+        "title": "DispatchPlanEventData",
+        "type": "object"
+      },
       "DisruptionAdaptation": {
         "additionalProperties": false,
         "properties": {
@@ -749,6 +797,40 @@
           "adaptations"
         ],
         "title": "DisruptionEvent",
+        "type": "object"
+      },
+      "DisruptionEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "disruption_type": {
+            "$ref": "#/components/schemas/DisruptionType"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "trigger": {
+            "enum": [
+              "live",
+              "scheduled"
+            ],
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "id",
+          "disruption_type",
+          "trigger"
+        ],
+        "title": "DisruptionEventData",
         "type": "object"
       },
       "DisruptionRequest": {
@@ -1543,7 +1625,7 @@
             "type": "string"
           },
           "sequence": {
-            "minimum": 0,
+            "exclusiveMinimum": 0,
             "title": "Sequence",
             "type": "integer"
           }
@@ -1551,8 +1633,8 @@
         "required": [
           "event",
           "occurred_at",
-          "sequence",
-          "data"
+          "data",
+          "sequence"
         ],
         "title": "OperationsEvent",
         "type": "object"
@@ -2030,6 +2112,34 @@
         "title": "OrderCreateResponse",
         "type": "object"
       },
+      "OrderEtaEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Run Id"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "title": "OrderEtaEventData",
+        "type": "object"
+      },
       "OrderEtaResponse": {
         "additionalProperties": false,
         "properties": {
@@ -2057,6 +2167,21 @@
           "is_simulated"
         ],
         "title": "OrderEtaResponse",
+        "type": "object"
+      },
+      "OrderEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "title": "OrderEventData",
         "type": "object"
       },
       "OrderItem": {
@@ -2105,6 +2230,25 @@
         ],
         "title": "OrderStatus",
         "type": "string"
+      },
+      "OrderStatusEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          }
+        },
+        "required": [
+          "order_id",
+          "status"
+        ],
+        "title": "OrderStatusEventData",
+        "type": "object"
       },
       "PaginationEnvelope_KpiSnapshot_": {
         "additionalProperties": false,
@@ -2603,6 +2747,53 @@
         "title": "RiderStatus",
         "type": "string"
       },
+      "RiderStatusEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RiderStatus"
+          }
+        },
+        "required": [
+          "rider_id",
+          "status"
+        ],
+        "title": "RiderStatusEventData",
+        "type": "object"
+      },
+      "RouteEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "route_plan_id": {
+            "format": "uuid",
+            "title": "Route Plan Id",
+            "type": "string"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Run Id"
+          }
+        },
+        "required": [
+          "route_plan_id"
+        ],
+        "title": "RouteEventData",
+        "type": "object"
+      },
       "RoutePlan": {
         "additionalProperties": false,
         "properties": {
@@ -2974,6 +3165,74 @@
         "title": "SimulationDispatch",
         "type": "object"
       },
+      "SimulationEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SimulationRunStatus"
+          }
+        },
+        "required": [
+          "run_id",
+          "status"
+        ],
+        "title": "SimulationEventData",
+        "type": "object"
+      },
+      "SimulationMetricsEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "recorded_at"
+        ],
+        "title": "SimulationMetricsEventData",
+        "type": "object"
+      },
+      "SimulationProgressEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "elapsed_seconds": {
+            "minimum": 0,
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "progress_percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Progress Percent",
+            "type": "number"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "progress_percent",
+          "elapsed_seconds"
+        ],
+        "title": "SimulationProgressEventData",
+        "type": "object"
+      },
       "SimulationRider": {
         "additionalProperties": false,
         "properties": {
@@ -3316,6 +3575,36 @@
         "title": "SlaState",
         "type": "string"
       },
+      "SlaWarningEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "sla_deadline_at": {
+            "format": "date-time",
+            "title": "Sla Deadline At",
+            "type": "string"
+          },
+          "sla_state": {
+            "enum": [
+              "at_risk",
+              "breached"
+            ],
+            "title": "Sla State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "sla_state",
+          "sla_deadline_at"
+        ],
+        "title": "SlaWarningEventData",
+        "type": "object"
+      },
       "SolverStatus": {
         "enum": [
           "optimal",
@@ -3466,6 +3755,75 @@
           "inventory"
         ],
         "title": "StoreDetailResponse",
+        "type": "object"
+      },
+      "StoreEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "dispatch_plan_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dispatch Plan Id"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id"
+        ],
+        "title": "StoreEventData",
+        "type": "object"
+      },
+      "StoreLoadEventData": {
+        "additionalProperties": false,
+        "properties": {
+          "current_load": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Current Load"
+          },
+          "dispatch_plan_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Dispatch Plan Id"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id"
+        ],
+        "title": "StoreLoadEventData",
         "type": "object"
       },
       "StoreScore": {
@@ -4975,6 +5333,56 @@
   },
   "x-websocket": {
     "/api/v1/ws/operations": {
+      "event_data": {
+        "dispatch.assignment_updated": {
+          "$ref": "#/components/schemas/DispatchAssignmentEventData"
+        },
+        "dispatch.plan_created": {
+          "$ref": "#/components/schemas/DispatchPlanEventData"
+        },
+        "order.created": {
+          "$ref": "#/components/schemas/OrderEventData"
+        },
+        "order.eta_updated": {
+          "$ref": "#/components/schemas/OrderEtaEventData"
+        },
+        "order.status_updated": {
+          "$ref": "#/components/schemas/OrderStatusEventData"
+        },
+        "rider.location_updated": {
+          "$ref": "#/components/schemas/RiderLocation"
+        },
+        "rider.status_updated": {
+          "$ref": "#/components/schemas/RiderStatusEventData"
+        },
+        "route.updated": {
+          "$ref": "#/components/schemas/RouteEventData"
+        },
+        "simulation.completed": {
+          "$ref": "#/components/schemas/SimulationEventData"
+        },
+        "simulation.disruption_triggered": {
+          "$ref": "#/components/schemas/DisruptionEventData"
+        },
+        "simulation.metrics_updated": {
+          "$ref": "#/components/schemas/SimulationMetricsEventData"
+        },
+        "simulation.progress_updated": {
+          "$ref": "#/components/schemas/SimulationProgressEventData"
+        },
+        "simulation.started": {
+          "$ref": "#/components/schemas/SimulationEventData"
+        },
+        "sla.warning": {
+          "$ref": "#/components/schemas/SlaWarningEventData"
+        },
+        "store.inventory_updated": {
+          "$ref": "#/components/schemas/StoreEventData"
+        },
+        "store.load_updated": {
+          "$ref": "#/components/schemas/StoreLoadEventData"
+        }
+      },
       "message": {
         "$ref": "#/components/schemas/OperationsEvent"
       },

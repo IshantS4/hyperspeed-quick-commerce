@@ -7,13 +7,14 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from app.core.config import Settings
 from app.domain.eligibility import rider_is_eligible, store_is_eligible
-from app.domain.enums import EtaStatus, OrderStatus, RiderStatus, SlaState
+from app.domain.enums import EtaStatus, OperationEvent, OrderStatus, RiderStatus, SlaState
 from app.domain.state_machine import ACTIVE_STATUSES, validate_order_transition
 from app.models import EtaPrediction as EtaRecord
 from app.models import Order as OrderRecord
 from app.models import OrderItem as ItemRecord
 from app.models import Rider
 from app.models.base import utc_now
+from app.realtime.events import operation, queue_operation_events
 from app.repositories import fleet, orders
 from app.repositories.sla import sla_clause
 from app.schemas.common import Coordinate, PaginationEnvelope
@@ -96,6 +97,7 @@ def create_order(
     )
     session.add(order)
     session.flush()
+    queue_operation_events(session, [operation(OperationEvent.ORDER_CREATED, order_id=order.id)])
     return OrderCreateResponse(
         order=order_response(order, None),
         eta=None,
@@ -161,6 +163,7 @@ def transition_order(
         ):
             raise ValueError("The assigned rider is unavailable.")
 
+    original_rider_status = rider.status if rider is not None else None
     if target == OrderStatus.ACCEPTED:
         accept_order(session, order, store_id)
     elif target in (OrderStatus.PICKED_UP, OrderStatus.CANCELLED) and (
@@ -187,6 +190,12 @@ def transition_order(
     if target == OrderStatus.DELIVERED:
         order.delivered_at = now
     order.status = target
+    messages = [operation(OperationEvent.ORDER_STATUS_UPDATED, order_id=order.id, status=target)]
+    if rider is not None and rider.status != original_rider_status:
+        messages.append(
+            operation(OperationEvent.RIDER_STATUS_UPDATED, rider_id=rider.id, status=rider.status)
+        )
+    queue_operation_events(session, messages)
     return order
 
 
@@ -197,6 +206,7 @@ def accept_order(session: Session, order: OrderRecord, store_id: UUID | None) ->
     reserve_stock(session, store.id, {item.sku_id: item.quantity for item in order.items})
     store.current_load += 1
     order.assigned_store_id = store.id
+    queue_store_changes(session, store.id, store.current_load)
 
 
 def finish_store_work(session: Session, order: OrderRecord, *, consume: bool) -> None:
@@ -207,6 +217,19 @@ def finish_store_work(session: Session, order: OrderRecord, *, consume: bool) ->
         session, store.id, {item.sku_id: item.quantity for item in order.items}, consume=consume
     )
     store.current_load -= 1
+    queue_store_changes(session, store.id, store.current_load)
+
+
+def queue_store_changes(session: Session, store_id: UUID, current_load: int) -> None:
+    queue_operation_events(
+        session,
+        [
+            operation(
+                OperationEvent.STORE_LOAD_UPDATED, store_id=store_id, current_load=current_load
+            ),
+            operation(OperationEvent.STORE_INVENTORY_UPDATED, store_id=store_id),
+        ],
+    )
 
 
 def update_rider_work(rider: Rider, target: OrderStatus) -> None:
