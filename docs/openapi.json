@@ -1,0 +1,4356 @@
+{
+  "components": {
+    "schemas": {
+      "AnalyticsComparisonResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/KpiSnapshot"
+          },
+          "baseline_run_id": {
+            "format": "uuid",
+            "title": "Baseline Run Id",
+            "type": "string"
+          },
+          "delta_percent": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Delta Percent",
+            "type": "object"
+          },
+          "optimized": {
+            "$ref": "#/components/schemas/KpiSnapshot"
+          },
+          "optimized_run_id": {
+            "format": "uuid",
+            "title": "Optimized Run Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "baseline_run_id",
+          "optimized_run_id",
+          "baseline",
+          "optimized",
+          "delta_percent"
+        ],
+        "title": "AnalyticsComparisonResponse",
+        "type": "object"
+      },
+      "ApiError": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "details": {
+            "items": {
+              "$ref": "#/components/schemas/ErrorDetail"
+            },
+            "title": "Details",
+            "type": "array"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "details",
+          "request_id"
+        ],
+        "title": "ApiError",
+        "type": "object"
+      },
+      "BaselinePolicy": {
+        "enum": [
+          "nearest_store_first_available_rider"
+        ],
+        "title": "BaselinePolicy",
+        "type": "string"
+      },
+      "Coordinate": {
+        "additionalProperties": false,
+        "properties": {
+          "latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Longitude",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "title": "Coordinate",
+        "type": "object"
+      },
+      "DashboardSummaryResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "active_order_count": {
+            "minimum": 0.0,
+            "title": "Active Order Count",
+            "type": "integer"
+          },
+          "available_rider_count": {
+            "minimum": 0.0,
+            "title": "Available Rider Count",
+            "type": "integer"
+          },
+          "average_eta_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Eta Seconds"
+          },
+          "busy_rider_count": {
+            "minimum": 0.0,
+            "title": "Busy Rider Count",
+            "type": "integer"
+          },
+          "data_mode": {
+            "$ref": "#/components/schemas/DataMode"
+          },
+          "delayed_order_count": {
+            "minimum": 0.0,
+            "title": "Delayed Order Count",
+            "type": "integer"
+          },
+          "last_updated_at": {
+            "format": "date-time",
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "offline_rider_count": {
+            "minimum": 0.0,
+            "title": "Offline Rider Count",
+            "type": "integer"
+          },
+          "open_store_count": {
+            "minimum": 0.0,
+            "title": "Open Store Count",
+            "type": "integer"
+          },
+          "orders_per_hour": {
+            "minimum": 0.0,
+            "title": "Orders Per Hour",
+            "type": "number"
+          },
+          "rider_utilization_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Utilization Percent"
+          },
+          "sla_at_risk_order_count": {
+            "minimum": 0.0,
+            "title": "Sla At Risk Order Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "active_order_count",
+          "available_rider_count",
+          "busy_rider_count",
+          "offline_rider_count",
+          "open_store_count",
+          "average_eta_seconds",
+          "delayed_order_count",
+          "sla_at_risk_order_count",
+          "orders_per_hour",
+          "rider_utilization_percent",
+          "last_updated_at",
+          "data_mode"
+        ],
+        "title": "DashboardSummaryResponse",
+        "type": "object"
+      },
+      "DataMode": {
+        "enum": [
+          "live",
+          "simulation",
+          "degraded"
+        ],
+        "title": "DataMode",
+        "type": "string"
+      },
+      "DecisionReason": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "DecisionReason",
+        "type": "object"
+      },
+      "DemandWindow": {
+        "additionalProperties": false,
+        "properties": {
+          "demand_multiplier": {
+            "minimum": 0.0,
+            "title": "Demand Multiplier",
+            "type": "number"
+          },
+          "ends_at_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Ends At Seconds",
+            "type": "integer"
+          },
+          "starts_at_seconds": {
+            "minimum": 0.0,
+            "title": "Starts At Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starts_at_seconds",
+          "ends_at_seconds",
+          "demand_multiplier"
+        ],
+        "title": "DemandWindow",
+        "type": "object"
+      },
+      "DependencyHealth": {
+        "additionalProperties": false,
+        "properties": {
+          "osrm": {
+            "$ref": "#/components/schemas/DependencyStatus"
+          },
+          "postgres": {
+            "$ref": "#/components/schemas/DependencyStatus"
+          },
+          "redis": {
+            "$ref": "#/components/schemas/DependencyStatus"
+          }
+        },
+        "required": [
+          "postgres",
+          "redis",
+          "osrm"
+        ],
+        "title": "DependencyHealth",
+        "type": "object"
+      },
+      "DependencyStatus": {
+        "enum": [
+          "available",
+          "unavailable",
+          "disabled"
+        ],
+        "title": "DependencyStatus",
+        "type": "string"
+      },
+      "DispatchAssignment": {
+        "additionalProperties": false,
+        "properties": {
+          "batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "decision_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Decision Reasons",
+            "type": "array"
+          },
+          "estimated_delivery_time_seconds": {
+            "minimum": 0.0,
+            "title": "Estimated Delivery Time Seconds",
+            "type": "number"
+          },
+          "estimated_distance_meters": {
+            "minimum": 0.0,
+            "title": "Estimated Distance Meters",
+            "type": "number"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "predicted_eta_at": {
+            "format": "date-time",
+            "title": "Predicted Eta At",
+            "type": "string"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "route_plan_id": {
+            "format": "uuid",
+            "title": "Route Plan Id",
+            "type": "string"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_ids",
+          "store_id",
+          "rider_id",
+          "batch_id",
+          "route_plan_id",
+          "predicted_eta_at",
+          "estimated_delivery_time_seconds",
+          "estimated_distance_meters",
+          "decision_reasons"
+        ],
+        "title": "DispatchAssignment",
+        "type": "object"
+      },
+      "DispatchCandidate": {
+        "additionalProperties": false,
+        "properties": {
+          "geo_grid_cell": {
+            "$ref": "#/components/schemas/GeoGridReference"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "rider_assignments": {
+            "items": {
+              "$ref": "#/components/schemas/RiderAssignment"
+            },
+            "title": "Rider Assignments",
+            "type": "array"
+          },
+          "store_scores": {
+            "items": {
+              "$ref": "#/components/schemas/StoreScore"
+            },
+            "title": "Store Scores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "order_id",
+          "geo_grid_cell",
+          "store_scores",
+          "rider_assignments"
+        ],
+        "title": "DispatchCandidate",
+        "type": "object"
+      },
+      "DispatchMode": {
+        "enum": [
+          "baseline",
+          "optimized"
+        ],
+        "title": "DispatchMode",
+        "type": "string"
+      },
+      "DispatchOptimizeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "$ref": "#/components/schemas/DispatchMode"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "planning_window_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Uses REOPTIMIZATION_INTERVAL_SECONDS when omitted or null.",
+            "title": "Planning Window Seconds"
+          },
+          "simulation_run_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Simulation Run Id"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "DispatchOptimizeRequest",
+        "type": "object"
+      },
+      "DispatchPlan": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/DispatchAssignment"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "dispatch_plan_id": {
+            "format": "uuid",
+            "title": "Dispatch Plan Id",
+            "type": "string"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "planning_window_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Planning Window Seconds",
+            "type": "integer"
+          },
+          "unassigned_order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unassigned Order Ids",
+            "type": "array"
+          },
+          "unassigned_orders": {
+            "items": {
+              "$ref": "#/components/schemas/UnassignedOrder"
+            },
+            "title": "Unassigned Orders",
+            "type": "array"
+          }
+        },
+        "required": [
+          "dispatch_plan_id",
+          "created_at",
+          "planning_window_seconds",
+          "assignments",
+          "unassigned_order_ids",
+          "unassigned_orders",
+          "is_simulated"
+        ],
+        "title": "DispatchPlan",
+        "type": "object"
+      },
+      "DisruptionEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "action_taken": {
+            "title": "Action Taken",
+            "type": "string"
+          },
+          "affected_entity_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Affected Entity Ids",
+            "type": "array"
+          },
+          "cell_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cell Ids",
+            "type": "array"
+          },
+          "disruption_type": {
+            "$ref": "#/components/schemas/DisruptionType"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "sku_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sku Ids",
+            "type": "array"
+          },
+          "trigger": {
+            "title": "Trigger",
+            "type": "string"
+          }
+        },
+        "required": [
+          "disruption_type",
+          "id",
+          "run_id",
+          "occurred_at",
+          "trigger",
+          "action_taken"
+        ],
+        "title": "DisruptionEvent",
+        "type": "object"
+      },
+      "DisruptionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "affected_entity_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Affected Entity Ids",
+            "type": "array"
+          },
+          "cell_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cell Ids",
+            "type": "array"
+          },
+          "disruption_type": {
+            "$ref": "#/components/schemas/DisruptionType"
+          },
+          "duration_seconds": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Seconds"
+          },
+          "multiplier": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Multiplier"
+          },
+          "sku_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Sku Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "disruption_type"
+        ],
+        "title": "DisruptionRequest",
+        "type": "object"
+      },
+      "DisruptionType": {
+        "enum": [
+          "demand_surge",
+          "rain",
+          "rider_shortage",
+          "store_stock_out"
+        ],
+        "title": "DisruptionType",
+        "type": "string"
+      },
+      "ErrorDetail": {
+        "additionalProperties": false,
+        "properties": {
+          "location": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "location",
+          "type"
+        ],
+        "title": "ErrorDetail",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ApiError"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EtaPrediction": {
+        "additionalProperties": false,
+        "properties": {
+          "calculated_at": {
+            "format": "date-time",
+            "title": "Calculated At",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "eta_seconds": {
+            "minimum": 0.0,
+            "title": "Eta Seconds",
+            "type": "number"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "predicted_eta_at": {
+            "format": "date-time",
+            "title": "Predicted Eta At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "predicted_eta_at",
+          "eta_seconds",
+          "confidence",
+          "model_version",
+          "calculated_at",
+          "is_simulated"
+        ],
+        "title": "EtaPrediction",
+        "type": "object"
+      },
+      "EtaStatus": {
+        "enum": [
+          "available",
+          "pending",
+          "unavailable"
+        ],
+        "title": "EtaStatus",
+        "type": "string"
+      },
+      "GeoGridCell": {
+        "additionalProperties": false,
+        "properties": {
+          "cell_id": {
+            "title": "Cell Id",
+            "type": "string"
+          },
+          "center_latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Center Latitude",
+            "type": "number"
+          },
+          "center_longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Center Longitude",
+            "type": "number"
+          },
+          "grid_x": {
+            "title": "Grid X",
+            "type": "integer"
+          },
+          "grid_y": {
+            "title": "Grid Y",
+            "type": "integer"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "rider_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Rider Ids",
+            "type": "array"
+          },
+          "store_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Store Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cell_id",
+          "grid_x",
+          "grid_y",
+          "center_latitude",
+          "center_longitude",
+          "store_ids",
+          "rider_ids",
+          "order_ids"
+        ],
+        "title": "GeoGridCell",
+        "type": "object"
+      },
+      "GeoGridReference": {
+        "additionalProperties": false,
+        "properties": {
+          "cell_id": {
+            "title": "Cell Id",
+            "type": "string"
+          },
+          "grid_x": {
+            "title": "Grid X",
+            "type": "integer"
+          },
+          "grid_y": {
+            "title": "Grid Y",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cell_id",
+          "grid_x",
+          "grid_y"
+        ],
+        "title": "GeoGridReference",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "dependencies": {
+            "$ref": "#/components/schemas/DependencyHealth"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          }
+        },
+        "required": [
+          "status",
+          "ready",
+          "dependencies"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "HealthStatus": {
+        "enum": [
+          "ok",
+          "degraded"
+        ],
+        "title": "HealthStatus",
+        "type": "string"
+      },
+      "InventoryItem": {
+        "additionalProperties": false,
+        "properties": {
+          "available_quantity": {
+            "minimum": 0.0,
+            "title": "Available Quantity",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "reserved_quantity": {
+            "minimum": 0.0,
+            "title": "Reserved Quantity",
+            "type": "integer"
+          },
+          "sku_id": {
+            "minLength": 1,
+            "title": "Sku Id",
+            "type": "string"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "store_id",
+          "sku_id",
+          "available_quantity",
+          "reserved_quantity",
+          "updated_at"
+        ],
+        "title": "InventoryItem",
+        "type": "object"
+      },
+      "KpiSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "average_delivery_time_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Delivery Time Seconds"
+          },
+          "cost_per_order_inr": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cost Per Order Inr"
+          },
+          "decision_latency_max_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency Max Seconds"
+          },
+          "decision_latency_p50_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency P50 Seconds"
+          },
+          "decision_latency_p95_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Latency P95 Seconds"
+          },
+          "delayed_order_count": {
+            "minimum": 0.0,
+            "title": "Delayed Order Count",
+            "type": "integer"
+          },
+          "delivered_order_count": {
+            "minimum": 0.0,
+            "title": "Delivered Order Count",
+            "type": "integer"
+          },
+          "eta_mae_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Mae Seconds"
+          },
+          "on_time_delivery_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Time Delivery Percent"
+          },
+          "orders_per_rider_hour": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders Per Rider Hour"
+          },
+          "outstanding_sla_breach_order_count": {
+            "minimum": 0.0,
+            "title": "Outstanding Sla Breach Order Count",
+            "type": "integer"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "rider_utilization_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Utilization Percent"
+          },
+          "total_distance_meters": {
+            "minimum": 0.0,
+            "title": "Total Distance Meters",
+            "type": "number"
+          },
+          "undelivered_order_count": {
+            "minimum": 0.0,
+            "title": "Undelivered Order Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recorded_at",
+          "delivered_order_count",
+          "delayed_order_count",
+          "undelivered_order_count",
+          "outstanding_sla_breach_order_count",
+          "average_delivery_time_seconds",
+          "on_time_delivery_percent",
+          "total_distance_meters",
+          "cost_per_order_inr",
+          "orders_per_rider_hour",
+          "rider_utilization_percent",
+          "eta_mae_seconds",
+          "decision_latency_p50_seconds",
+          "decision_latency_p95_seconds",
+          "decision_latency_max_seconds"
+        ],
+        "title": "KpiSnapshot",
+        "type": "object"
+      },
+      "MapOperationsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "$ref": "#/components/schemas/DataMode"
+          },
+          "geo_grid_cells": {
+            "items": {
+              "$ref": "#/components/schemas/GeoGridCell"
+            },
+            "title": "Geo Grid Cells",
+            "type": "array"
+          },
+          "last_updated_at": {
+            "format": "date-time",
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "riders": {
+            "items": {
+              "$ref": "#/components/schemas/Rider"
+            },
+            "title": "Riders",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RoutePlan"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stores",
+          "riders",
+          "orders",
+          "routes",
+          "geo_grid_cells",
+          "last_updated_at",
+          "data_mode"
+        ],
+        "title": "MapOperationsResponse",
+        "type": "object"
+      },
+      "OperationEvent": {
+        "enum": [
+          "order.created",
+          "order.status_updated",
+          "order.eta_updated",
+          "store.load_updated",
+          "store.inventory_updated",
+          "rider.location_updated",
+          "rider.status_updated",
+          "dispatch.plan_created",
+          "dispatch.assignment_updated",
+          "route.updated",
+          "simulation.started",
+          "simulation.progress_updated",
+          "simulation.disruption_triggered",
+          "simulation.metrics_updated",
+          "simulation.completed",
+          "sla.warning"
+        ],
+        "title": "OperationEvent",
+        "type": "string"
+      },
+      "OperationsEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "data": {
+            "additionalProperties": true,
+            "title": "Data",
+            "type": "object"
+          },
+          "event": {
+            "$ref": "#/components/schemas/OperationEvent"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "sequence": {
+            "minimum": 0,
+            "title": "Sequence",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event",
+          "occurred_at",
+          "sequence",
+          "data"
+        ],
+        "title": "OperationsEvent",
+        "type": "object"
+      },
+      "OptimizationConfigSnapshot": {
+        "additionalProperties": false,
+        "properties": {
+          "default_rider_max_order_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Default Rider Max Order Capacity",
+            "type": "integer"
+          },
+          "default_store_load_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Default Store Load Capacity",
+            "type": "integer"
+          },
+          "geo_grid_cell_size_meters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Geo Grid Cell Size Meters",
+            "type": "integer"
+          },
+          "max_batch_distance_meters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Batch Distance Meters",
+            "type": "integer"
+          },
+          "max_batch_duration_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Batch Duration Seconds",
+            "type": "integer"
+          },
+          "max_batch_order_count": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Batch Order Count",
+            "type": "integer"
+          },
+          "optimization_config_version": {
+            "title": "Optimization Config Version",
+            "type": "string"
+          },
+          "order_sla_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Order Sla Seconds",
+            "type": "integer"
+          },
+          "reoptimization_interval_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Reoptimization Interval Seconds",
+            "type": "integer"
+          },
+          "rider_break_duration_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rider Break Duration Seconds",
+            "type": "integer"
+          },
+          "rider_max_work_before_break_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rider Max Work Before Break Seconds",
+            "type": "integer"
+          },
+          "rider_max_workload_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rider Max Workload Seconds",
+            "type": "integer"
+          },
+          "solver_timeout_seconds": {
+            "minimum": 0.0,
+            "title": "Solver Timeout Seconds",
+            "type": "number"
+          },
+          "store_load_weight": {
+            "minimum": 0.0,
+            "title": "Store Load Weight",
+            "type": "number"
+          },
+          "store_sla_risk_weight": {
+            "minimum": 0.0,
+            "title": "Store Sla Risk Weight",
+            "type": "number"
+          },
+          "store_stock_coverage_weight": {
+            "minimum": 0.0,
+            "title": "Store Stock Coverage Weight",
+            "type": "number"
+          },
+          "store_travel_time_weight": {
+            "minimum": 0.0,
+            "title": "Store Travel Time Weight",
+            "type": "number"
+          }
+        },
+        "required": [
+          "optimization_config_version",
+          "geo_grid_cell_size_meters",
+          "reoptimization_interval_seconds",
+          "solver_timeout_seconds",
+          "store_travel_time_weight",
+          "store_load_weight",
+          "store_sla_risk_weight",
+          "store_stock_coverage_weight",
+          "order_sla_seconds",
+          "default_store_load_capacity",
+          "default_rider_max_order_capacity",
+          "rider_max_workload_seconds",
+          "rider_max_work_before_break_seconds",
+          "rider_break_duration_seconds",
+          "max_batch_order_count",
+          "max_batch_distance_meters",
+          "max_batch_duration_seconds"
+        ],
+        "title": "OptimizationConfigSnapshot",
+        "type": "object"
+      },
+      "Order": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned_rider_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Rider Id"
+          },
+          "assigned_store_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Store Id"
+          },
+          "batch_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch Id"
+          },
+          "customer_location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "delivered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delivered At"
+          },
+          "delivery_address_label": {
+            "minLength": 1,
+            "title": "Delivery Address Label",
+            "type": "string"
+          },
+          "eta_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Eta Seconds"
+          },
+          "eta_status": {
+            "$ref": "#/components/schemas/EtaStatus"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "order_code": {
+            "title": "Order Code",
+            "type": "string"
+          },
+          "placed_at": {
+            "format": "date-time",
+            "title": "Placed At",
+            "type": "string"
+          },
+          "predicted_eta_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Predicted Eta At"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/OrderPriority"
+          },
+          "route_plan_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Plan Id"
+          },
+          "sla_deadline_at": {
+            "format": "date-time",
+            "title": "Sla Deadline At",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/OrderStatus"
+          }
+        },
+        "required": [
+          "customer_location",
+          "delivery_address_label",
+          "items",
+          "priority",
+          "is_simulated",
+          "id",
+          "order_code",
+          "status",
+          "placed_at",
+          "sla_deadline_at",
+          "assigned_store_id",
+          "assigned_rider_id",
+          "batch_id",
+          "route_plan_id",
+          "predicted_eta_at",
+          "eta_seconds",
+          "eta_status",
+          "delivered_at"
+        ],
+        "title": "Order",
+        "type": "object"
+      },
+      "OrderBatch": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_savings_seconds": {
+            "minimum": 0,
+            "title": "Estimated Savings Seconds",
+            "type": "number"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "total_distance_meters": {
+            "minimum": 0,
+            "title": "Total Distance Meters",
+            "type": "number"
+          },
+          "total_duration_seconds": {
+            "minimum": 0,
+            "title": "Total Duration Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "store_id",
+          "order_ids",
+          "stops",
+          "estimated_savings_seconds",
+          "total_distance_meters",
+          "total_duration_seconds"
+        ],
+        "title": "OrderBatch",
+        "type": "object"
+      },
+      "OrderCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "customer_location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "delivery_address_label": {
+            "minLength": 1,
+            "title": "Delivery Address Label",
+            "type": "string"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            },
+            "minItems": 1,
+            "title": "Items",
+            "type": "array"
+          },
+          "priority": {
+            "$ref": "#/components/schemas/OrderPriority",
+            "default": "normal"
+          }
+        },
+        "required": [
+          "customer_location",
+          "delivery_address_label",
+          "items",
+          "is_simulated"
+        ],
+        "title": "OrderCreateRequest",
+        "type": "object"
+      },
+      "OrderCreateResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "eta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtaPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta_status": {
+            "$ref": "#/components/schemas/EtaStatus"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "order": {
+            "$ref": "#/components/schemas/Order"
+          }
+        },
+        "required": [
+          "eta",
+          "eta_status",
+          "is_simulated",
+          "order"
+        ],
+        "title": "OrderCreateResponse",
+        "type": "object"
+      },
+      "OrderEtaResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "eta": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EtaPrediction"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eta_status": {
+            "$ref": "#/components/schemas/EtaStatus"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eta",
+          "eta_status",
+          "is_simulated"
+        ],
+        "title": "OrderEtaResponse",
+        "type": "object"
+      },
+      "OrderItem": {
+        "additionalProperties": false,
+        "properties": {
+          "quantity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Quantity",
+            "type": "integer"
+          },
+          "sku_id": {
+            "minLength": 1,
+            "title": "Sku Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "quantity"
+        ],
+        "title": "OrderItem",
+        "type": "object"
+      },
+      "OrderPriority": {
+        "enum": [
+          "low",
+          "normal",
+          "high",
+          "urgent"
+        ],
+        "title": "OrderPriority",
+        "type": "string"
+      },
+      "OrderStatus": {
+        "enum": [
+          "placed",
+          "accepted",
+          "picking",
+          "ready_for_dispatch",
+          "assigned",
+          "picked_up",
+          "out_for_delivery",
+          "delivered",
+          "cancelled"
+        ],
+        "title": "OrderStatus",
+        "type": "string"
+      },
+      "PaginationEnvelope_KpiSnapshot_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/KpiSnapshot"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PaginationEnvelope[KpiSnapshot]",
+        "type": "object"
+      },
+      "PaginationEnvelope_Order_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PaginationEnvelope[Order]",
+        "type": "object"
+      },
+      "PaginationEnvelope_Rider_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Rider"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PaginationEnvelope[Rider]",
+        "type": "object"
+      },
+      "PaginationEnvelope_SimulationRun_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationRun"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PaginationEnvelope[SimulationRun]",
+        "type": "object"
+      },
+      "PaginationEnvelope_Store_": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PaginationEnvelope[Store]",
+        "type": "object"
+      },
+      "Rider": {
+        "additionalProperties": false,
+        "properties": {
+          "break_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Due At"
+          },
+          "current_location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "current_order_count": {
+            "minimum": 0.0,
+            "title": "Current Order Count",
+            "type": "integer"
+          },
+          "heading_degrees": {
+            "anyOf": [
+              {
+                "maximum": 360.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Degrees"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "max_order_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Order Capacity",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_shift_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Shift Since"
+          },
+          "rider_code": {
+            "title": "Rider Code",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RiderStatus"
+          },
+          "workload_seconds_today": {
+            "minimum": 0.0,
+            "title": "Workload Seconds Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "rider_code",
+          "name",
+          "status",
+          "current_location",
+          "heading_degrees",
+          "current_order_count",
+          "max_order_capacity",
+          "on_shift_since",
+          "break_due_at",
+          "workload_seconds_today",
+          "is_simulated"
+        ],
+        "title": "Rider",
+        "type": "object"
+      },
+      "RiderAssignment": {
+        "additionalProperties": false,
+        "properties": {
+          "capacity_after_assignment": {
+            "minimum": 0,
+            "title": "Capacity After Assignment",
+            "type": "integer"
+          },
+          "decision_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Decision Reasons",
+            "type": "array"
+          },
+          "estimated_delivery_time_seconds": {
+            "minimum": 0,
+            "title": "Estimated Delivery Time Seconds",
+            "type": "number"
+          },
+          "estimated_distance_meters": {
+            "minimum": 0,
+            "title": "Estimated Distance Meters",
+            "type": "number"
+          },
+          "estimated_pickup_time_seconds": {
+            "minimum": 0,
+            "title": "Estimated Pickup Time Seconds",
+            "type": "number"
+          },
+          "is_eligible": {
+            "title": "Is Eligible",
+            "type": "boolean"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rider_id",
+          "task_id",
+          "order_ids",
+          "is_eligible",
+          "estimated_pickup_time_seconds",
+          "estimated_delivery_time_seconds",
+          "estimated_distance_meters",
+          "capacity_after_assignment",
+          "decision_reasons"
+        ],
+        "title": "RiderAssignment",
+        "type": "object"
+      },
+      "RiderDetailResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "assignments": {
+            "items": {
+              "$ref": "#/components/schemas/DispatchAssignment"
+            },
+            "title": "Assignments",
+            "type": "array"
+          },
+          "break_due_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Break Due At"
+          },
+          "current_location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "current_order_count": {
+            "minimum": 0.0,
+            "title": "Current Order Count",
+            "type": "integer"
+          },
+          "heading_degrees": {
+            "anyOf": [
+              {
+                "maximum": 360.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Degrees"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "max_order_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Order Capacity",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_shift_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Shift Since"
+          },
+          "rider_code": {
+            "title": "Rider Code",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RiderStatus"
+          },
+          "workload_seconds_today": {
+            "minimum": 0.0,
+            "title": "Workload Seconds Today",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "rider_code",
+          "name",
+          "status",
+          "current_location",
+          "heading_degrees",
+          "current_order_count",
+          "max_order_capacity",
+          "on_shift_since",
+          "break_due_at",
+          "workload_seconds_today",
+          "is_simulated",
+          "assignments"
+        ],
+        "title": "RiderDetailResponse",
+        "type": "object"
+      },
+      "RiderLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "heading_degrees": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Heading Degrees"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rider_id",
+          "location",
+          "heading_degrees",
+          "recorded_at"
+        ],
+        "title": "RiderLocation",
+        "type": "object"
+      },
+      "RiderStatus": {
+        "enum": [
+          "available",
+          "assigned",
+          "on_delivery",
+          "on_break",
+          "offline"
+        ],
+        "title": "RiderStatus",
+        "type": "string"
+      },
+      "RoutePlan": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "routing_mode": {
+            "$ref": "#/components/schemas/RoutingMode"
+          },
+          "solver_status": {
+            "$ref": "#/components/schemas/SolverStatus"
+          },
+          "stops": {
+            "items": {
+              "$ref": "#/components/schemas/RouteStop"
+            },
+            "title": "Stops",
+            "type": "array"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "total_distance_meters": {
+            "minimum": 0.0,
+            "title": "Total Distance Meters",
+            "type": "number"
+          },
+          "total_duration_seconds": {
+            "minimum": 0.0,
+            "title": "Total Duration Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "store_id",
+          "rider_id",
+          "order_ids",
+          "routing_mode",
+          "stops",
+          "total_distance_meters",
+          "total_duration_seconds",
+          "solver_status",
+          "created_at"
+        ],
+        "title": "RoutePlan",
+        "type": "object"
+      },
+      "RouteStop": {
+        "additionalProperties": false,
+        "properties": {
+          "estimated_arrival_at": {
+            "format": "date-time",
+            "title": "Estimated Arrival At",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          },
+          "sequence": {
+            "exclusiveMinimum": 0.0,
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "stop_type": {
+            "$ref": "#/components/schemas/StopType"
+          }
+        },
+        "required": [
+          "sequence",
+          "stop_type",
+          "order_id",
+          "location",
+          "estimated_arrival_at"
+        ],
+        "title": "RouteStop",
+        "type": "object"
+      },
+      "RoutingMode": {
+        "enum": [
+          "osrm",
+          "local_graph",
+          "simulated_estimate"
+        ],
+        "title": "RoutingMode",
+        "type": "string"
+      },
+      "SimulationCreateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_policy": {
+            "$ref": "#/components/schemas/BaselinePolicy",
+            "default": "nearest_store_first_available_rider"
+          },
+          "include_demand_surge": {
+            "default": true,
+            "title": "Include Demand Surge",
+            "type": "boolean"
+          },
+          "include_rain_disruption": {
+            "default": true,
+            "title": "Include Rain Disruption",
+            "type": "boolean"
+          },
+          "include_rider_shortage": {
+            "default": false,
+            "title": "Include Rider Shortage",
+            "type": "boolean"
+          },
+          "include_store_stock_out": {
+            "default": true,
+            "title": "Include Store Stock Out",
+            "type": "boolean"
+          },
+          "name": {
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "orders_per_day": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Orders Per Day"
+          },
+          "random_seed": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Random Seed"
+          },
+          "rider_count": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Count"
+          },
+          "scenario_duration_hours": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scenario Duration Hours"
+          },
+          "sku_count": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku Count"
+          },
+          "store_count": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Count"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "SimulationCreateRequest",
+        "type": "object"
+      },
+      "SimulationRun": {
+        "additionalProperties": false,
+        "properties": {
+          "algorithm_version": {
+            "title": "Algorithm Version",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ended At"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kpi_summary": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KpiSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "mode": {
+            "$ref": "#/components/schemas/DispatchMode"
+          },
+          "progress_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "type": "number"
+          },
+          "routing_mode": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RoutingMode"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scenario": {
+            "$ref": "#/components/schemas/SimulationScenario"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SimulationRunStatus"
+          }
+        },
+        "required": [
+          "id",
+          "scenario",
+          "status",
+          "mode",
+          "algorithm_version",
+          "routing_mode",
+          "created_at",
+          "started_at",
+          "ended_at",
+          "progress_percent",
+          "kpi_summary"
+        ],
+        "title": "SimulationRun",
+        "type": "object"
+      },
+      "SimulationRunStatus": {
+        "enum": [
+          "queued",
+          "running",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "SimulationRunStatus",
+        "type": "string"
+      },
+      "SimulationScenario": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_policy": {
+            "$ref": "#/components/schemas/BaselinePolicy"
+          },
+          "config_version": {
+            "title": "Config Version",
+            "type": "string"
+          },
+          "demand_profile": {
+            "items": {
+              "$ref": "#/components/schemas/DemandWindow"
+            },
+            "title": "Demand Profile",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "disruptions": {
+            "items": {
+              "$ref": "#/components/schemas/DisruptionRequest"
+            },
+            "title": "Disruptions",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "optimization_config": {
+            "$ref": "#/components/schemas/OptimizationConfigSnapshot"
+          },
+          "orders_per_day": {
+            "exclusiveMinimum": 0.0,
+            "title": "Orders Per Day",
+            "type": "integer"
+          },
+          "random_seed": {
+            "minimum": 0.0,
+            "title": "Random Seed",
+            "type": "integer"
+          },
+          "rider_count": {
+            "exclusiveMinimum": 0.0,
+            "title": "Rider Count",
+            "type": "integer"
+          },
+          "road_network_source": {
+            "title": "Road Network Source",
+            "type": "string"
+          },
+          "scenario_id": {
+            "format": "uuid",
+            "title": "Scenario Id",
+            "type": "string"
+          },
+          "simulation_day_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Simulation Day Seconds",
+            "type": "integer"
+          },
+          "sku_count": {
+            "exclusiveMinimum": 0.0,
+            "title": "Sku Count",
+            "type": "integer"
+          },
+          "store_count": {
+            "exclusiveMinimum": 0.0,
+            "title": "Store Count",
+            "type": "integer"
+          },
+          "travel_time_profile": {
+            "title": "Travel Time Profile",
+            "type": "string"
+          }
+        },
+        "required": [
+          "scenario_id",
+          "config_version",
+          "name",
+          "description",
+          "random_seed",
+          "simulation_day_seconds",
+          "store_count",
+          "rider_count",
+          "orders_per_day",
+          "sku_count",
+          "demand_profile",
+          "road_network_source",
+          "travel_time_profile",
+          "disruptions",
+          "baseline_policy",
+          "optimization_config"
+        ],
+        "title": "SimulationScenario",
+        "type": "object"
+      },
+      "SlaState": {
+        "enum": [
+          "within_sla",
+          "at_risk",
+          "breached"
+        ],
+        "title": "SlaState",
+        "type": "string"
+      },
+      "SolverStatus": {
+        "enum": [
+          "optimal",
+          "feasible",
+          "timeout",
+          "infeasible",
+          "error",
+          "fallback"
+        ],
+        "title": "SolverStatus",
+        "type": "string"
+      },
+      "StopType": {
+        "enum": [
+          "pickup",
+          "delivery"
+        ],
+        "title": "StopType",
+        "type": "string"
+      },
+      "Store": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_load": {
+            "minimum": 0.0,
+            "title": "Current Load",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "load_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Load Capacity",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StoreStatus"
+          },
+          "store_code": {
+            "title": "Store Code",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "store_code",
+          "name",
+          "location",
+          "status",
+          "current_load",
+          "load_capacity",
+          "created_at",
+          "updated_at",
+          "is_simulated"
+        ],
+        "title": "Store",
+        "type": "object"
+      },
+      "StoreDetailResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "current_load": {
+            "minimum": 0.0,
+            "title": "Current Load",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "inventory": {
+            "items": {
+              "$ref": "#/components/schemas/InventoryItem"
+            },
+            "title": "Inventory",
+            "type": "array"
+          },
+          "is_simulated": {
+            "title": "Is Simulated",
+            "type": "boolean"
+          },
+          "load_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Load Capacity",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/StoreStatus"
+          },
+          "store_code": {
+            "title": "Store Code",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "store_code",
+          "name",
+          "location",
+          "status",
+          "current_load",
+          "load_capacity",
+          "created_at",
+          "updated_at",
+          "is_simulated",
+          "inventory"
+        ],
+        "title": "StoreDetailResponse",
+        "type": "object"
+      },
+      "StoreScore": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Decision Reasons",
+            "type": "array"
+          },
+          "estimated_distance_meters": {
+            "minimum": 0,
+            "title": "Estimated Distance Meters",
+            "type": "number"
+          },
+          "estimated_travel_time_seconds": {
+            "minimum": 0,
+            "title": "Estimated Travel Time Seconds",
+            "type": "number"
+          },
+          "is_eligible": {
+            "title": "Is Eligible",
+            "type": "boolean"
+          },
+          "load_ratio_percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Load Ratio Percent",
+            "type": "number"
+          },
+          "rejection_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Rejection Reasons",
+            "type": "array"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          },
+          "sla_risk_score": {
+            "maximum": 1,
+            "minimum": 0,
+            "title": "Sla Risk Score",
+            "type": "number"
+          },
+          "stock_coverage_percent": {
+            "maximum": 100,
+            "minimum": 0,
+            "title": "Stock Coverage Percent",
+            "type": "number"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "is_eligible",
+          "score",
+          "estimated_travel_time_seconds",
+          "estimated_distance_meters",
+          "stock_coverage_percent",
+          "load_ratio_percent",
+          "sla_risk_score",
+          "rejection_reasons",
+          "decision_reasons"
+        ],
+        "title": "StoreScore",
+        "type": "object"
+      },
+      "StoreStatus": {
+        "enum": [
+          "open",
+          "busy",
+          "closed"
+        ],
+        "title": "StoreStatus",
+        "type": "string"
+      },
+      "UnassignedOrder": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_reasons": {
+            "items": {
+              "$ref": "#/components/schemas/DecisionReason"
+            },
+            "title": "Decision Reasons",
+            "type": "array"
+          },
+          "order_id": {
+            "format": "uuid",
+            "title": "Order Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "decision_reasons"
+        ],
+        "title": "UnassignedOrder",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "HyperSpeed Quick Commerce",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/analytics/comparison": {
+      "get": {
+        "operationId": "compare_runs_api_v1_analytics_comparison_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "baseline_run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Baseline Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "optimized_run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Optimized Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsComparisonResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Compare Runs",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/dashboard/summary": {
+      "get": {
+        "operationId": "get_dashboard_summary_api_v1_dashboard_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Dashboard Summary",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/dispatch/optimize": {
+      "post": {
+        "operationId": "optimize_dispatch_api_v1_dispatch_optimize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DispatchOptimizeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Optimize Dispatch",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
+    "/api/v1/dispatch/plans/{dispatch_plan_id}": {
+      "get": {
+        "operationId": "get_dispatch_plan_api_v1_dispatch_plans__dispatch_plan_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "dispatch_plan_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Dispatch Plan Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DispatchPlan"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Dispatch Plan",
+        "tags": [
+          "dispatch"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/v1/map/operations": {
+      "get": {
+        "operationId": "get_map_operations_api_v1_map_operations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "south",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "South"
+            }
+          },
+          {
+            "in": "query",
+            "name": "west",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "West"
+            }
+          },
+          {
+            "in": "query",
+            "name": "north",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 90,
+                  "minimum": -90,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "North"
+            }
+          },
+          {
+            "in": "query",
+            "name": "east",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 180,
+                  "minimum": -180,
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "East"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zoom",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zoom"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOperationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Map Operations",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/orders": {
+      "get": {
+        "operationId": "list_orders_api_v1_orders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OrderStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sla_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SlaState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sla State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "is_simulated",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Is Simulated"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationEnvelope_Order_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "List Orders",
+        "tags": [
+          "orders"
+        ]
+      },
+      "post": {
+        "operationId": "create_order_api_v1_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrderCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderCreateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Create Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}": {
+      "get": {
+        "operationId": "get_order_api_v1_orders__order_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Order"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Order",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/orders/{order_id}/eta": {
+      "get": {
+        "operationId": "get_order_eta_api_v1_orders__order_id__eta_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "order_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Order Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderEtaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Order Eta",
+        "tags": [
+          "orders"
+        ]
+      }
+    },
+    "/api/v1/riders": {
+      "get": {
+        "operationId": "list_riders_api_v1_riders_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RiderStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationEnvelope_Rider_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "List Riders",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/v1/riders/{rider_id}": {
+      "get": {
+        "operationId": "get_rider_api_v1_riders__rider_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rider_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Rider Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RiderDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Rider",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/v1/simulations": {
+      "get": {
+        "operationId": "list_simulations_api_v1_simulations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SimulationRunStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationEnvelope_SimulationRun_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "List Simulations",
+        "tags": [
+          "simulation"
+        ]
+      },
+      "post": {
+        "operationId": "create_simulation_api_v1_simulations_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/DispatchMode",
+              "default": "optimized"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Create Simulation",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}": {
+      "get": {
+        "operationId": "get_simulation_api_v1_simulations__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Simulation",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/disruptions": {
+      "post": {
+        "operationId": "inject_disruption_api_v1_simulations__run_id__disruptions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DisruptionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisruptionEvent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Inject Disruption",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/metrics": {
+      "get": {
+        "operationId": "get_simulation_metrics_api_v1_simulations__run_id__metrics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationEnvelope_KpiSnapshot_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Simulation Metrics",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/stores": {
+      "get": {
+        "operationId": "list_stores_api_v1_stores_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/StoreStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaginationEnvelope_Store_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "List Stores",
+        "tags": [
+          "fleet"
+        ]
+      }
+    },
+    "/api/v1/stores/{store_id}": {
+      "get": {
+        "operationId": "get_store_api_v1_stores__store_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "store_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Store Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          },
+          "501": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Phase 1 contract stub"
+          }
+        },
+        "summary": "Get Store",
+        "tags": [
+          "fleet"
+        ]
+      }
+    }
+  },
+  "x-websocket": {
+    "/api/v1/ws/operations": {
+      "message": {
+        "$ref": "#/components/schemas/OperationsEvent"
+      },
+      "phase_1_close_code": 1013
+    }
+  }
+}

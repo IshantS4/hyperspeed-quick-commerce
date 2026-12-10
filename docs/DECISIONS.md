@@ -22,4 +22,4 @@ The starting workspace contained the master specification and `AGENTS.md`. Phase
 2. Phase 2 adds the domain, migrations, and deterministic demo data. Phase 3 depends on that domain for Geo-Grid dispatch, SciPy matching, and NetworkX/local routing, with OR-Tools where the problem calls for constrained optimization. OSRM is optional.
 3. Phase 4 adds shared simulation and benchmarking. Choose one simulation implementation, either SimPy or a deterministic event loop, when that phase begins. Phase 5 adds dashboard and realtime integration. Phase 6 measures performance and packages the demo.
 
-Record stack changes here with their rationale before implementation. Confirm schema details listed in the [API contract](API_CONTRACT.md#details-to-confirm-with-the-schemas) when publishing the relevant schemas.
+Record stack changes here with their rationale before implementation. Phase 1 uses the published [API contract](API_CONTRACT.md#phase-1-behavior-and-request-parameters). The backend pins FastAPI and Pydantic to keep OpenAPI generation reproducible, and the frontend locks its generator with npm.

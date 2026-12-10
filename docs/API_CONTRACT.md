@@ -1,6 +1,6 @@
 # API contract
 
-This Phase 0 contract records the fixed REST, WebSocket, enum, and response definitions in Sections 15, 16, and 26 of the project specification. All REST operations use `/api/v1`. Phase 1 will expose `/openapi.json` and interactive `/docs` in development. Generate frontend types from OpenAPI or verify mirrored types with contract tests.
+The [OpenAPI export](openapi.json) defines the Phase 1 REST and WebSocket message schemas, including types, nullability, defaults, and validation rules. The API serves `/openapi.json` and enables interactive `/docs` in development. Generate frontend types with `npm --prefix frontend run generate:api` from the repository root.
 
 ## REST contract
 
@@ -108,6 +108,8 @@ The backend creates the order ID and sets the initial status. This example shows
     "batch_id": null,
     "route_plan_id": null,
     "predicted_eta_at": null,
+    "eta_seconds": null,
+    "eta_status": "pending",
     "delivered_at": null,
     "is_simulated": true
   },
@@ -128,7 +130,7 @@ The backend creates the order ID and sets the initial status. This example shows
 }
 ```
 
-`mode` uses `DispatchMode` (`baseline` or `optimized`). `simulation_run_id` is a UUID string or null. Empty `order_ids` means all currently eligible unassigned orders in the requested scope. Scoring weights come from server configuration or scenario settings.
+`mode` uses `DispatchMode` (`baseline` or `optimized`). `simulation_run_id` is a UUID string or null. Empty `order_ids` means all currently eligible unassigned orders in the requested scope. An omitted or null planning window uses `REOPTIMIZATION_INTERVAL_SECONDS`. Scoring weights come from server configuration or scenario settings.
 
 ### Domain response requirements
 
@@ -137,13 +139,55 @@ The backend creates the order ID and sets the initial status. This example shows
 - Dispatch returns a plan with `dispatch_plan_id`, `created_at`, `planning_window_seconds`, `assignments`, `unassigned_order_ids`, reasons for unassigned orders, and `is_simulated`. Each plan assignment includes `order_ids`, `store_id`, `rider_id`, `batch_id`, `route_plan_id`, `predicted_eta_at`, `estimated_delivery_time_seconds`, `estimated_distance_meters`, and `decision_reasons`.
 - Simulation reads expose run status, persisted scenario configuration, results, and KPI snapshots as applicable. Disruption injection targets an active run and supports the values in `DisruptionType`. Comparisons use the documented [KPI formulas and cohorts](SIMULATION_AND_BENCHMARKS.md#kpi-definitions).
 
-### Details to confirm with the schemas
+### Phase 1 behavior and request parameters
 
-Sections 15 and 16 establish the routes and event envelope. Confirm HTTP status mappings, exact filter parameters, endpoint-specific detail envelopes, the disruption request body, and per-event `data` schemas when publishing the API schemas. Apply the common error envelope to invalid input, missing resources, and rejected domain operations.
+Health returns HTTP 200 and a snapshot of the most recent probe results. PostgreSQL must accept a connection and execute `SELECT 1`, Redis must answer `PING`, and enabled OSRM must return an `Ok` response with a waypoint from its nearest-road service. The dependency status values are `available`, `unavailable`, and `disabled` (OSRM only). The overall status is `degraded` when a required or enabled service is unavailable. `ready` is true when PostgreSQL is available. A readiness consumer must inspect the body.
+
+```json
+{
+  "status": "degraded",
+  "ready": false,
+  "dependencies": {
+    "postgres": "unavailable",
+    "redis": "available",
+    "osrm": "disabled"
+  }
+}
+```
+
+The other REST operations validate input and return HTTP 501 with `NOT_IMPLEMENTED`. OpenAPI also describes their eventual successful responses. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`, and unknown paths yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
+
+| Operation | Request schema or parameters | Success response in OpenAPI |
+|---|---|---|
+| Health | — | 200 `HealthResponse` |
+| Dashboard | — | 200 `DashboardSummaryResponse` |
+| List orders | `page`, `page_size`, `status`, `zone`, `sla_state`, `is_simulated` | 200 paginated `Order` |
+| Create order | `OrderCreateRequest` | 201 `OrderCreateResponse` |
+| Order detail | `order_id` | 200 `Order` |
+| Order ETA | `order_id` | 200 `OrderEtaResponse` |
+| List stores | `page`, `page_size`, `status` | 200 paginated `Store` |
+| Store detail | `store_id` | 200 `StoreDetailResponse` with `inventory` |
+| List riders | `page`, `page_size`, `status` | 200 paginated `Rider` |
+| Rider detail | `rider_id` | 200 `RiderDetailResponse` with `assignments` |
+| Map snapshot | `south`, `west`, `north`, `east`, `zoom` | 200 `MapOperationsResponse` |
+| Optimize dispatch | `DispatchOptimizeRequest` | 200 `DispatchPlan` |
+| Dispatch plan detail | `dispatch_plan_id` | 200 `DispatchPlan` |
+| Create simulation | `SimulationCreateRequest` and optional `mode` query parameter | 202 `SimulationRun` |
+| List simulations | `page`, `page_size`, `status` | 200 paginated `SimulationRun` |
+| Simulation detail | `run_id` | 200 `SimulationRun` |
+| Inject disruption | `run_id` and `DisruptionRequest` | 201 `DisruptionEvent` |
+| Simulation metrics | `run_id`, `page`, `page_size` | 200 paginated `KpiSnapshot` |
+| Analytics comparison | `baseline_run_id`, `optimized_run_id` | 200 `AnalyticsComparisonResponse` |
+
+Pagination starts at page 1 and defaults to 50 items per page with a maximum of 100. Order `sla_state` can be `within_sla`, `at_risk`, or `breached`. Supply all four map bounds together if using a viewport. A longitude interval may cross the antimeridian when `west > east`.
+
+Simulation `mode` defaults to `optimized`. Omitted or null numeric simulation settings are reserved for the corresponding `SIMULATION_DEFAULT_*` server settings. Disruption requests require `disruption_type`, with optional `duration_seconds`, `multiplier`, `affected_entity_ids`, `sku_ids`, and `cell_ids`. Store `current_load` and `load_capacity` both count orders. ETA `confidence` is a unitless 0–1 value when available.
+
+From the frontend, call `apiClient.GET('/api/v1/health')` for service status or `apiClient.GET('/api/v1/orders', { params: { query: { page: 1, status: 'placed' } } })` for an example of typed filtering. During Phase 1, the latter raises an `ApiRequestError` with status 501 and the standard error object.
 
 ## WebSocket contract
 
-Connect to `WS /api/v1/ws/operations`.
+Connect to `WS /api/v1/ws/operations`. The Phase 1 stub accepts the WebSocket handshake and closes with code 1013. The OpenAPI `x-websocket` extension references the future message schema.
 
 Every message uses this envelope.
 
