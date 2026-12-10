@@ -43,11 +43,22 @@ export function ApiHealth({ description }: { description: string }) {
       : state.kind === 'loading'
         ? 'Checking'
         : 'API unreachable';
+  const healthValue =
+    state.kind === 'ready'
+      ? state.response.status === 'ok'
+        ? 'healthy'
+        : 'degraded'
+      : state.kind;
 
   return (
-    <section className="panel" aria-labelledby="health-title">
+    <section
+      className="panel service-health"
+      aria-labelledby="health-title"
+      data-health={healthValue}
+    >
       <div className="panel-header">
         <div>
+          <span className="section-eyebrow">PLATFORM</span>
           <h2 id="health-title">Service health</h2>
           <p>{description}</p>
         </div>
@@ -65,23 +76,24 @@ export function ApiHealth({ description }: { description: string }) {
       <div className="health-indicator" role="status">
         <span
           className="status-dot"
-          data-status={
-            state.kind === 'ready' ? state.response.status : state.kind
-          }
+          data-status={healthValue}
         />
         {header}
         {state.kind === 'ready' && !state.response.ready && (
-          <span className="text-slate-400">· Waiting for PostgreSQL</span>
+          <span>· Waiting for PostgreSQL</span>
         )}
       </div>
+      {state.kind === 'failed' && (
+        <p className="service-health-error">
+          Could not reach the health endpoint. Check the backend connection.
+        </p>
+      )}
       <dl className="dependency-list">
         {dependencies.map(([label, key]) => (
           <div key={key}>
             <dt>{label}</dt>
             <dd>
-              {state.kind === 'ready'
-                ? state.response.dependencies[key]
-                : 'Unknown'}
+              {state.kind === 'ready' ? state.response.dependencies[key] : '—'}
             </dd>
           </div>
         ))}

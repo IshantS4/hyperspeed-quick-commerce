@@ -3,7 +3,13 @@ import { Link } from 'react-router-dom';
 import { Grid3X3, MapPin } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
-import { Overlay, Status, timestamp } from '../../app/ui';
+import {
+  DataState,
+  Overlay,
+  requestErrorDescription,
+  Status,
+  timestamp,
+} from '../../app/ui';
 import type { components } from '../../types/api';
 import { MapCanvas, type MapSelection, type Viewport } from './MapCanvas';
 
@@ -149,9 +155,15 @@ function MapInspection({
               {riderId && !assignments ? (
                 <p className="muted">Loading decision reasons…</p>
               ) : assignments?.error ? (
-                <p className="error" role="alert">
-                  {assignments.error}
-                </p>
+                <DataState
+                  kind="error"
+                  compact
+                  title="Assignment details unavailable"
+                  description={requestErrorDescription(
+                    assignments.error,
+                    'assignment details',
+                  )}
+                />
               ) : active.every(
                   (assignment) => assignment.decision_reasons.length === 0,
                 ) ? (
@@ -340,26 +352,39 @@ export function LiveMap({ orderId = null }: { orderId?: string | null }) {
         </span>
       </div>
       {(!snapshot || !viewport) && (
-        <p className="notice" role="status">
-          Loading operations snapshot…
-        </p>
+        <DataState
+          kind="loading"
+          title="Loading live operations"
+          description="Fetching stores, riders and active routes."
+        />
       )}
       {snapshot?.error && (
-        <p className="notice error" role="alert">
-          {snapshot.error}
-        </p>
+        <DataState
+          kind="error"
+          title="Live map data is unavailable"
+          description={requestErrorDescription(snapshot.error, 'map data')}
+        />
       )}
       {linkedOrder?.error && (
-        <p className="notice error" role="alert">
-          {linkedOrder.error}
-        </p>
+        <DataState
+          kind="error"
+          title="Order location is unavailable"
+          description={requestErrorDescription(
+            linkedOrder.error,
+            'order location',
+          )}
+        />
       )}
       {data &&
         data.stores.length +
           data.riders.length +
           data.orders.length +
           data.routes.length ===
-          0 && <p className="notice">No operations in this view.</p>}
+          0 &&           <DataState
+            kind="empty"
+            title="No operations in this view"
+            description="Try another zone or check back when activity resumes."
+          />}
       {selection && (
         <MapInspection
           selection={selection}

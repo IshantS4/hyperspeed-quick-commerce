@@ -1,8 +1,9 @@
 import { useCallback, useState, type FormEvent } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
-import { timestamp } from '../../app/ui';
+import { DataState, requestErrorDescription, timestamp } from '../../app/ui';
 import { ComparisonResults } from './Comparison';
 
 const runIdPattern =
@@ -98,9 +99,15 @@ export function Analytics() {
             </p>
           )}
           {runs?.error && (
-            <p className="error" role="alert">
-              {runs.error}
-            </p>
+            <DataState
+              kind="error"
+              compact
+              title="Completed runs are unavailable"
+              description={requestErrorDescription(
+                runs.error,
+                'completed runs',
+              )}
+            />
           )}
           {runs?.data?.total === 0 && (
             <p className="muted">
@@ -111,8 +118,11 @@ export function Analytics() {
             </p>
           )}
           <div>
-            <button type="submit" className="primary">
-              Compare runs
+            <button type="submit" className="primary flow-button">
+              <span className="flow-button-label">Compare runs</span>
+              <span className="flow-button-arrow" aria-hidden="true">
+                <ArrowRight size={15} />
+              </span>
             </button>
           </div>
         </form>

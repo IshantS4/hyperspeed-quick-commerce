@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'motion/react';
 import { useId, useState } from 'react';
 import { Info } from 'lucide-react';
 import {
@@ -9,7 +10,9 @@ import {
   Tooltip,
   XAxis,
   YAxis,
+  type TooltipContentProps,
 } from 'recharts';
+import { requestErrorDescription } from '../../app/ui';
 import type { components } from '../../types/api';
 
 type Comparison = components['schemas']['AnalyticsComparisonResponse'];
@@ -93,6 +96,36 @@ function formatValue(value: number | null, unit: Metric['unit']) {
   return unit === '%' ? `${numeric}%` : `${numeric} ${unit}`;
 }
 
+function ComparisonTooltip({
+  active,
+  payload,
+  label,
+  metric,
+}: TooltipContentProps & { metric: Metric }) {
+  const reduce = useReducedMotion();
+  const item = payload[0];
+  if (!active || !item || item.value == null || label == null) return null;
+
+  const tone = String(label) === 'Baseline' ? 'baseline' : 'optimized';
+  return (
+    <motion.div
+      key={String(label)}
+      className="chart-hover-tooltip"
+      role="tooltip"
+      initial={reduce ? false : { opacity: 0, y: 5, scale: 0.97 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: reduce ? 0 : 0.16, ease: [0.22, 1, 0.36, 1] }}
+    >
+      <span className="chart-hover-tooltip-label">{String(label)}</span>
+      <div className="chart-hover-tooltip-row" data-tone={tone}>
+        <i aria-hidden="true" />
+        <span>{metric.title}</span>
+        <strong>{formatValue(Number(item.value), metric.unit)}</strong>
+      </div>
+    </motion.div>
+  );
+}
+
 function Formula({ formula }: { formula: string }) {
   const id = useId();
   const [open, setOpen] = useState(false);
@@ -129,9 +162,10 @@ function MetricCard({
   optimized: number | null;
   delta?: number | null;
 }) {
+  const reduce = useReducedMotion();
   const bars = [
-    { policy: 'Baseline', value: baseline, fill: '#22d3ee' },
-    { policy: 'Optimized', value: optimized, fill: '#a78bfa' },
+    { policy: 'Baseline', value: baseline, fill: '#b5c3b0' },
+    { policy: 'Optimized', value: optimized, fill: '#343b33' },
   ];
   return (
     <section className="panel comparison-metric">
@@ -175,23 +209,25 @@ function MetricCard({
                 axisLine={false}
               />
               <Tooltip
-                formatter={(value) =>
-                  formatValue(
-                    typeof value === 'number' ? value : null,
-                    metric.unit,
-                  )
-                }
-                contentStyle={{
-                  background: 'var(--canvas)',
-                  borderColor: 'var(--line)',
+                content={(props) => (
+                  <ComparisonTooltip {...props} metric={metric} />
+                )}
+                cursor={{
+                  fill: 'rgb(32 36 31 / 0.045)',
+                  stroke: 'rgb(32 36 31 / 0.08)',
+                  strokeWidth: 1,
                 }}
+                isAnimationActive={!reduce}
+                animationDuration={160}
               />
               <Bar
                 dataKey="value"
                 name={metric.title}
                 maxBarSize={52}
                 radius={[3, 3, 0, 0]}
-                isAnimationActive={false}
+                isAnimationActive={!reduce}
+                animationDuration={850}
+                animationEasing="ease-out"
               >
                 {bars.map(({ policy, fill }) => (
                   <Cell key={policy} fill={fill} />
@@ -241,7 +277,7 @@ export function ComparisonResults({
     <div className="stack">
       {error && (
         <p className="panel notice error" role="alert">
-          {error}
+          {requestErrorDescription(error, 'comparison results')}
         </p>
       )}
       {loading && (

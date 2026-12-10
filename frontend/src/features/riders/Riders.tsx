@@ -2,7 +2,14 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
-import { Capacity, Pager, Status, timestamp } from '../../app/ui';
+import {
+  Capacity,
+  DataState,
+  Pager,
+  Status,
+  requestErrorDescription,
+  timestamp,
+} from '../../app/ui';
 
 export function Riders({ riderId }: { riderId?: string }) {
   const [page, setPage] = useState(1);
@@ -48,9 +55,15 @@ export function Riders({ riderId }: { riderId?: string }) {
             </p>
           )}
           {detail?.error && (
-            <p className="notice error" role="alert">
-              {detail.error}
-            </p>
+            <DataState
+              kind="error"
+              compact
+              title="Rider assignments are unavailable"
+              description={requestErrorDescription(
+                detail.error,
+                'rider assignments',
+              )}
+            />
           )}
           {detail?.data && (
             <>
@@ -193,9 +206,12 @@ export function Riders({ riderId }: { riderId?: string }) {
           </p>
         )}
         {listing?.error && (
-          <p className="notice error" role="alert">
-            {listing.error}
-          </p>
+          <DataState
+            kind="error"
+            compact
+            title="Rider data is unavailable"
+            description={requestErrorDescription(listing.error, 'riders')}
+          />
         )}
         {riders?.items.length === 0 && (
           <p className="notice">No riders found.</p>

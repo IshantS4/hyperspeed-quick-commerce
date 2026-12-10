@@ -5,7 +5,7 @@ import { App } from './App';
 
 describe('the navigation shell', () => {
   it.each([
-    ['/', 'Overview'],
+    ['/', 'Operations overview'],
     ['/orders', 'Orders'],
     ['/stores', 'Stores'],
     ['/riders', 'Riders'],
@@ -19,6 +19,10 @@ describe('the navigation shell', () => {
       </MemoryRouter>,
     );
     expect(html).toContain(`<h1>${title}</h1>`);
+    expect(html).toContain('data-theme="light"');
+    expect(html).toContain('aria-label="Switch to dark mode"');
+    expect(html).toContain('class="app-masthead"');
+    expect(html.match(/class="app-dock-link/g)).toHaveLength(7);
     expect(html).toContain(`href="${path}"`);
     expect(html).toContain('aria-current="page"');
   });

@@ -1,4 +1,4 @@
-import { Status, timestamp } from '../../app/ui';
+import { DataState, Status, timestamp } from '../../app/ui';
 import type { components } from '../../types/api';
 
 type Plan = components['schemas']['DispatchPlan'];
@@ -54,20 +54,32 @@ export function DispatchResults({
         )}
       </div>
       {pending && (
-        <p className="notice" role="status">
-          Running dispatch optimization…
-        </p>
+        <DataState
+          kind="loading"
+          title="Optimizing dispatch"
+          description="The service is evaluating eligible orders and assignments."
+        />
       )}
       {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+        <DataState
+          kind="error"
+          title="Dispatch optimization could not complete"
+          description={error}
+        />
       )}
       {!pending && !error && !plan && (
-        <p className="notice">Run dispatch optimization to inspect a plan.</p>
+        <DataState
+          kind="empty"
+          title="No dispatch plan yet"
+          description="Run optimization to inspect current assignments and decision reasons."
+        />
       )}
       {plan && rows.length === 0 && unassigned.length === 0 && (
-        <p className="notice">No eligible orders were found for this plan.</p>
+        <DataState
+          kind="empty"
+          title="No eligible orders"
+          description="The latest dispatch plan contains no assigned or unassigned orders."
+        />
       )}
       {!!(rows.length || unassigned.length) && (
         <div className="table-scroll">

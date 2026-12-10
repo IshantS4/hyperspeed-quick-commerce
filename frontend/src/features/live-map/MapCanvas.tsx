@@ -149,7 +149,7 @@ export function MapCanvas({
         icon: L.divIcon({
           className: `map-pin map-pin-${kind}`,
           iconSize: [15, 15],
-          iconAnchor: [7, 7],
+          iconAnchor: [7, 14],
         }),
       })
         .on('click', () => onSelect({ kind, id }))
@@ -159,9 +159,9 @@ export function MapCanvas({
     if (grid)
       data.geo_grid_cells.forEach((cell) => {
         L.rectangle([point(cell.southwest), point(cell.northeast)], {
-          color: '#8B5CF6',
+          color: '#40d6a1',
           weight: 1,
-          fillOpacity: 0.14,
+          fillOpacity: 0.09,
         })
           .on('click', () => onSelect({ kind: 'cell', id: cell.cell_id }))
           .addTo(layers);
@@ -171,10 +171,10 @@ export function MapCanvas({
       L.polyline(
         stops.map((stop) => point(stop.location)),
         {
-          color: '#A78BFA',
+          color: '#40d6a1',
           weight: 3,
-          opacity: 0.9,
-          dashArray: '5 5',
+          opacity: 0.86,
+          dashArray: '4 7',
         },
       )
         .on('click', () => onSelect({ kind: 'route', id: route.id }))
@@ -202,6 +202,16 @@ export function MapCanvas({
         role="region"
         aria-label="Operations map centered on Bengaluru"
       />
+      <span className="map-mode" data-mode={data?.data_mode ?? 'loading'}>
+        <i aria-hidden="true" />
+        {data?.data_mode === 'live'
+          ? 'LIVE'
+          : data?.data_mode === 'simulation'
+            ? 'SIMULATION'
+            : data?.data_mode === 'degraded'
+              ? 'DEGRADED'
+              : 'CONNECTING'}
+      </span>
       {tiles !== 'ready' && (
         <span className="tile-status pill" role="status">
           {tiles === 'offline' ? 'Offline base map' : 'Loading base map…'}

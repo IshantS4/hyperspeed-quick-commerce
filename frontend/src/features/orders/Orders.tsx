@@ -1,9 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Plus, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, SlidersHorizontal } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
-import { Pager, Status, timestamp, label } from '../../app/ui';
+import {
+  DataState,
+  Pager,
+  Status,
+  label,
+  requestErrorDescription,
+  timestamp,
+} from '../../app/ui';
 import type { components, operations } from '../../types/api';
 import { PlaceOrder } from './PlaceOrder';
 
@@ -200,13 +207,16 @@ export function Orders({ orderId }: { orderId: string | null }) {
           </div>
         )}
         <button
-          className="primary"
+          className="primary flow-button"
           onClick={() => {
             setFormMounted(true);
             setPlacing(true);
           }}
         >
-          <Plus size={16} /> Place Test Order
+          <span className="flow-button-label">Place Test Order</span>
+          <span className="flow-button-arrow" aria-hidden="true">
+            <ArrowRight size={15} />
+          </span>
         </button>
       </div>
       {!orderId && (
@@ -268,11 +278,33 @@ export function Orders({ orderId }: { orderId: string | null }) {
         </form>
       )}
       {snapshot?.error && (
-        <p className="notice error" role="alert">
-          {snapshot.error}
-        </p>
+        <DataState
+          kind="error"
+          compact
+          title="Orders are unavailable"
+          description={requestErrorDescription(snapshot.error, 'orders')}
+        />
       )}
-      <section className="panel table-panel">
+      <section className="panel table-panel orders-table-panel">
+        <div className="panel-header screen-data-heading">
+          <div>
+            <span className="screen-section-kicker">
+              {orderId ? 'ORDER DETAIL' : 'FULFILLMENT QUEUE'}
+            </span>
+            <h2>{orderId ? 'Selected order' : 'Order activity'}</h2>
+            <p>
+              {snapshot?.data
+                ? `${snapshot.data.total} ${snapshot.data.total === 1 ? 'order' : 'orders'} in the current result`
+                : 'Review order status, SLA commitments, and delivery assignments.'}
+            </p>
+          </div>
+          {snapshot?.data && (
+            <span className="screen-count-chip">
+              <strong>{snapshot.data.total}</strong>
+              <span>{snapshot.data.total === 1 ? 'order' : 'orders'}</span>
+            </span>
+          )}
+        </div>
         <OrdersTable orders={snapshot?.data?.items ?? []} />
         {!snapshot && (
           <p className="notice" role="status">

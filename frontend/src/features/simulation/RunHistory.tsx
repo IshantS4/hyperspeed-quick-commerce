@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Pager, Status, timestamp } from '../../app/ui';
+import { DataState, Pager, Status, requestErrorDescription, timestamp } from '../../app/ui';
 import type { components } from '../../types/api';
 
 type RunPage = components['schemas']['PaginationEnvelope_SimulationRun_'];
@@ -28,9 +28,12 @@ export function RunHistory({
         </Link>
       </div>
       {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+        <DataState
+          kind="error"
+          compact
+          title="Saved runs are unavailable"
+          description={requestErrorDescription(error, 'simulation history')}
+        />
       )}
       {!data && !error && (
         <p className="notice" role="status">

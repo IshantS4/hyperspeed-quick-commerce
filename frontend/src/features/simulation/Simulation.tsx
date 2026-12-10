@@ -1,8 +1,9 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
+import { ArrowRight } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { invalidate, useSnapshot } from '../../api/operationsFeed';
-import { Status } from '../../app/ui';
+import { DataState, Status, requestErrorDescription } from '../../app/ui';
 import type { components } from '../../types/api';
 import { RunHistory } from './RunHistory';
 
@@ -78,9 +79,12 @@ export function RunProgress({
         )}
       </div>
       {error && (
-        <p className="notice error" role="alert">
-          {error}
-        </p>
+        <DataState
+          kind="error"
+          compact
+          title="Simulation update could not complete"
+          description={requestErrorDescription(error, 'simulation run')}
+        />
       )}
       {loading && (
         <p className="notice" role="status">
@@ -243,7 +247,10 @@ export function Simulation() {
       invalidate('simulation');
     } catch (error) {
       setCreateError(
-        error instanceof Error ? error.message : 'Could not launch simulation.',
+        requestErrorDescription(
+          error instanceof Error ? error.message : '',
+          'simulation run',
+        ),
       );
     } finally {
       setStarting(undefined);
@@ -357,10 +364,15 @@ export function Simulation() {
               <button
                 type="submit"
                 value="optimized"
-                className="primary"
+                className="primary flow-button"
                 disabled={!!starting}
               >
-                {starting === 'optimized' ? 'Launching…' : 'Run optimized'}
+                <span className="flow-button-label">
+                  {starting === 'optimized' ? 'Launching…' : 'Run optimized'}
+                </span>
+                <span className="flow-button-arrow" aria-hidden="true">
+                  <ArrowRight size={15} />
+                </span>
               </button>
             </div>
             {createError && (

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { X } from 'lucide-react';
+import { AlertCircle, Inbox, LoaderCircle, X } from 'lucide-react';
 import { useEffect, useId, useRef, type ReactNode } from 'react';
 
 export const label = (value: string) => value.replaceAll('_', ' ');
@@ -10,6 +10,48 @@ const dateTime = new Intl.DateTimeFormat('en-GB', {
 });
 export const timestamp = (value: string | null | undefined) =>
   value ? dateTime.format(new Date(value)) : '—';
+
+export function requestErrorDescription(message: string, subject: string) {
+  if (/failed to fetch|network|timed out|timeout|load failed/i.test(message)) {
+    return `The operations service could not be reached. Check the backend connection; ${subject} will refresh automatically when it is available.`;
+  }
+  return message || `Unable to load ${subject}. Please try again shortly.`;
+}
+
+export function DataState({
+  kind,
+  title,
+  description,
+  compact = false,
+}: {
+  kind: 'loading' | 'error' | 'empty';
+  title: string;
+  description?: string;
+  compact?: boolean;
+}) {
+  const Icon =
+    kind === 'loading'
+      ? LoaderCircle
+      : kind === 'error'
+        ? AlertCircle
+        : Inbox;
+  return (
+    <div
+      className="data-state"
+      data-kind={kind}
+      data-compact={compact}
+      role={kind === 'error' ? 'alert' : 'status'}
+    >
+      <span className="data-state-icon" aria-hidden="true">
+        <Icon size={17} />
+      </span>
+      <span className="data-state-copy">
+        <strong>{title}</strong>
+        {description && <span>{description}</span>}
+      </span>
+    </div>
+  );
+}
 
 export function Status({ value }: { value: string }) {
   return (

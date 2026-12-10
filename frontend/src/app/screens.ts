@@ -2,42 +2,42 @@ export const screens = [
   {
     path: '/',
     title: 'Overview',
-    description: 'Check the API and its local dependencies.',
+    description: 'Live order flow, fulfillment capacity, and service health.',
   },
   {
     path: '/orders',
     title: 'Orders',
     description:
-      'Order records will appear here when order processing is available.',
+      'Track order status, service commitments, and delivery assignments.',
   },
   {
     path: '/stores',
     title: 'Stores',
     description:
-      'Store capacity and SKU inventory will appear here when store data is available.',
+      'Monitor store readiness, capacity, and inventory across Bengaluru.',
   },
   {
     path: '/riders',
     title: 'Riders',
     description:
-      'Rider assignments, capacity and shift status will appear here when rider data is available.',
+      'Review rider availability, assignments, and service capacity.',
   },
   {
     path: '/live-map',
     title: 'Live Map',
     description:
-      'Store, rider and order locations will appear here when the operations feed is available.',
+      'Follow active delivery operations across Bengaluru.',
   },
   {
     path: '/simulation',
     title: 'Simulation',
     description:
-      'Scenario controls and run history will appear here when the simulator is available.',
+      'Explore dispatch scenarios and review completed runs.',
   },
   {
     path: '/analytics',
     title: 'Analytics',
     description:
-      'Baseline and optimized results will appear here after simulation runs are available.',
+      'Compare operational outcomes using recorded analytics.',
   },
 ] as const;

@@ -36,7 +36,7 @@ npm ci
 npm run dev
 ```
 
-Vite can run with the backend offline. Overview displays connection status. Set `VITE_API_BASE_URL` if using a different API origin.
+Vite can run with the backend offline. In development, REST, WebSocket, and API documentation requests are proxied to `http://localhost:8000`, so the dashboard works from either `localhost` or `127.0.0.1` without a browser CORS mismatch. Set `VITE_API_PROXY_TARGET` to proxy a different backend. `VITE_API_BASE_URL` remains available for direct API access or a deployed frontend.
 
 ## Dispatch a demo order
 

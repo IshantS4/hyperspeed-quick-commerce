@@ -3,8 +3,13 @@ import type { components, paths } from '../types/api';
 
 type ErrorEnvelope = components['schemas']['ErrorResponse'];
 
+const defaultApiBaseUrl =
+  import.meta.env.DEV && typeof window !== 'undefined'
+    ? window.location.origin
+    : 'http://localhost:8000';
+
 export const API_BASE_URL = (
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+  import.meta.env.VITE_API_BASE_URL ?? defaultApiBaseUrl
 ).replace(/\/+$/, '');
 
 export class ApiRequestError extends Error {

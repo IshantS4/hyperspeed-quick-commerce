@@ -1,8 +1,13 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { apiClient, ApiRequestError } from '../../api/client';
 import { invalidate } from '../../api/operationsFeed';
-import { Overlay, Status, timestamp } from '../../app/ui';
+import {
+  Overlay,
+  Status,
+  requestErrorDescription,
+  timestamp,
+} from '../../app/ui';
 import type { components } from '../../types/api';
 
 type OrderResult = components['schemas']['OrderCreateResponse'];
@@ -180,7 +185,7 @@ export function PlaceOrder({
           </button>
           {error && (
             <div className="error" role="alert">
-              <p>{error.message}</p>
+              <p>{requestErrorDescription(error.message, 'order placement')}</p>
               {error instanceof ApiRequestError && error.apiError && (
                 <small className="mono">
                   {error.apiError.code} · {error.apiError.request_id}
@@ -188,8 +193,17 @@ export function PlaceOrder({
               )}
             </div>
           )}
-          <button className="primary" type="submit" disabled={submitting}>
-            {submitting ? 'Placing order…' : 'Place simulated order'}
+          <button
+            className="primary flow-button"
+            type="submit"
+            disabled={submitting}
+          >
+            <span className="flow-button-label">
+              {submitting ? 'Placing order…' : 'Place simulated order'}
+            </span>
+            <span className="flow-button-arrow" aria-hidden="true">
+              <ArrowRight size={15} />
+            </span>
           </button>
         </form>
       )}

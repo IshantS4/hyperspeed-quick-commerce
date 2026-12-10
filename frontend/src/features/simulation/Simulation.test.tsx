@@ -48,9 +48,9 @@ describe('Simulation data', () => {
     expect(markup(false)).toContain(
       'Launch a simulation or select a saved run.',
     );
-    expect(markup(false, 'Run unavailable')).toContain(
-      'role="alert">Run unavailable',
-    );
+    const failed = markup(false, 'Run unavailable');
+    expect(failed).toContain('role="alert"');
+    expect(failed).toContain('Run unavailable');
   });
 
   it('uses reported progress and only enables disruptions for a running run', () => {

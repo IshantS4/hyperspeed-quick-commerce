@@ -1,16 +1,18 @@
 ﻿import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  Bike,
+  BookOpen,
   ChartNoAxesCombined,
+  CircleUserRound,
   FlaskConical,
   LayoutDashboard,
   Map,
+  Moon,
   Package,
-  PanelLeft,
+  Sun,
   Store,
-  Bike,
   Zap,
-  BookOpen,
 } from 'lucide-react';
 import {
   NavLink,
@@ -32,6 +34,18 @@ import { Riders } from '../features/riders/Riders';
 import { Stores } from '../features/stores/Stores';
 import { screens } from './screens';
 import { timestamp } from './ui';
+import { InteractiveGrid } from '../components/InteractiveGrid';
+import './app-shell.css';
+
+type Theme = 'light' | 'dark';
+const themeStorageKey = 'hyperspeed-theme';
+
+function getInitialTheme(): Theme {
+  if (typeof window === 'undefined') return 'light';
+  return window.localStorage.getItem(themeStorageKey) === 'dark'
+    ? 'dark'
+    : 'light';
+}
 
 const icons = {
   '/': LayoutDashboard,
@@ -99,105 +113,87 @@ function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
 }
 
 export function App() {
-  const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const section =
     location.pathname === '/' ? '/' : '/' + location.pathname.split('/')[1];
-  const active = screens.find((screen) => screen.path === section);
   const reduce = useReducedMotion();
+  const [theme, setTheme] = useState<Theme>(getInitialTheme);
   useEffect(startFeed, []);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    window.localStorage.setItem(themeStorageKey, theme);
+  }, [theme]);
 
   return (
-    <div className="workspace" data-collapsed={collapsed}>
-      <aside className="sidebar">
-        <NavLink
-          to="/"
-          className="brand"
-          aria-label="HyperSpeed Quick Commerce"
-        >
-          <span className="brand-mark">
-            <Zap size={19} aria-hidden="true" />
+    <div
+      className="workspace"
+      data-overview={section === '/'}
+      data-theme={theme}
+    >
+      <InteractiveGrid className="interactive-grid" cellSize={44} />
+      <header className="app-masthead">
+        <NavLink to="/" className="app-brand" aria-label="HyperSpeed Overview">
+          <span className="app-brand-mark">
+            <Zap size={17} aria-hidden="true" />
           </span>
-          <span className="sidebar-text">
-            HyperSpeed <small>Quick Commerce</small>
+          <span>
+            <strong>HyperSpeed</strong>
+            <small>QUICK COMMERCE</small>
           </span>
         </NavLink>
-        <nav className="navigation" aria-label="Main navigation">
-          {[
-            {
-              title: 'Operations',
-              paths: ['/', '/live-map', '/orders', '/stores', '/riders'],
-            },
-            { title: 'Optimization', paths: ['/simulation', '/analytics'] },
-          ].map((group) => (
-            <div className="nav-group" key={group.title}>
-              <p className="nav-group-title sidebar-text">{group.title}</p>
-              {group.paths.map((path) => {
-                const screen = screens.find((item) => item.path === path)!;
-                const Icon = icons[screen.path];
-                const tone =
-                  path === '/stores'
-                    ? 'gold'
-                    : path === '/riders'
-                      ? 'cyan'
-                      : path === '/live-map' || group.title === 'Optimization'
-                        ? 'violet'
-                        : undefined;
-                return (
-                  <NavLink
-                    key={path}
-                    to={path}
-                    end={path === '/'}
-                    className="nav-item"
-                    data-tone={tone}
-                    title={screen.title}
-                    aria-label={screen.title}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                    <span className="sidebar-text">{screen.title}</span>
-                  </NavLink>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
-        <a
-          className="nav-item sidebar-footer"
-          href={`${API_BASE_URL}/docs`}
-          title="API documentation"
-          aria-label="API documentation"
-        >
-          <BookOpen size={16} aria-hidden="true" />
-          <span className="sidebar-text">API documentation</span>
-        </a>
-      </aside>
-
-      <div className="page">
-        <header className="topbar">
-          <div className="topbar-title">
-            <button
-              className="icon-button"
-              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!collapsed}
-              onClick={() => setCollapsed((value) => !value)}
-            >
-              <PanelLeft size={17} aria-hidden="true" />
-            </button>
-            <span>{active?.title ?? 'Operations'}</span>
-          </div>
+        <div className="app-masthead-actions">
           <FeedBadge />
-        </header>
-        <main className="main-content" id="main">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={section}
-              initial={reduce ? false : { opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduce ? { opacity: 1 } : { opacity: 0 }}
-              transition={{ duration: reduce ? 0 : 0.14 }}
-            >
-              <Routes location={location}>
-                {screens.map(({ path, title }) => (
+          <a
+            className="app-docs-link"
+            href={`${API_BASE_URL}/docs`}
+            aria-label="API documentation"
+            title="API documentation"
+          >
+            <BookOpen size={15} aria-hidden="true" />
+            <span>API docs</span>
+          </a>
+          <button
+            type="button"
+            className="app-theme-toggle"
+            aria-label={
+              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            }
+            aria-pressed={theme === 'dark'}
+            title={
+              theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'
+            }
+            onClick={() =>
+              setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
+            }
+          >
+            {theme === 'dark' ? (
+              <Sun size={16} aria-hidden="true" />
+            ) : (
+              <Moon size={16} aria-hidden="true" />
+            )}
+          </button>
+          <span className="app-avatar" aria-label="Operations workspace">
+            <CircleUserRound size={19} aria-hidden="true" />
+          </span>
+        </div>
+      </header>
+      <main className="main-content app-main" id="main">
+        <AnimatePresence mode="wait" initial={false}>
+          <motion.div
+            key={section}
+            className="route-transition"
+            initial={reduce ? false : { opacity: 0, y: 5 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={reduce ? { opacity: 1 } : { opacity: 0, y: -3 }}
+            transition={{
+              duration: reduce ? 0 : 0.32,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+          >
+            <Routes location={location}>
+              {screens.map(({ path, title, description }) => {
+                const Icon = icons[path];
+                return (
                   <Route
                     key={path}
                     path={
@@ -206,23 +202,56 @@ export function App() {
                         : path
                     }
                     element={
-                      <>
+                      <div className="screen-page" data-route={path}>
                         {path !== '/' && (
                           <header className="screen-heading">
-                            <h1>{title}</h1>
+                            <span
+                              className="screen-heading-mark"
+                              aria-hidden="true"
+                            >
+                              <Icon size={19} />
+                            </span>
+                            <div className="screen-heading-copy">
+                              <span className="screen-eyebrow">
+                                HYPERSPEED · BENGALURU OPERATIONS
+                              </span>
+                              <h1>{title}</h1>
+                              <p>{description}</p>
+                            </div>
                           </header>
                         )}
                         <SelectedScreen path={path} />
-                      </>
+                      </div>
                     }
                   />
-                ))}
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </motion.div>
-          </AnimatePresence>
-        </main>
-      </div>
+                );
+              })}
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </motion.div>
+        </AnimatePresence>
+      </main>
+      <nav className="app-dock" aria-label="Primary navigation">
+        {screens.map(({ path, title }) => {
+          const Icon = icons[path];
+          return (
+            <NavLink
+              key={path}
+              to={path}
+              end={path === '/'}
+              className={({ isActive }) =>
+                `app-dock-link${isActive ? ' active' : ''}`
+              }
+              aria-label={title}
+              title={title}
+              data-tooltip={title}
+            >
+              <Icon size={18} aria-hidden="true" />
+              <span>{title}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
     </div>
   );
 }

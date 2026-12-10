@@ -2,7 +2,14 @@ import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
-import { Capacity, Pager, Status, timestamp } from '../../app/ui';
+import {
+  Capacity,
+  DataState,
+  Pager,
+  Status,
+  requestErrorDescription,
+  timestamp,
+} from '../../app/ui';
 
 export function Stores({ storeId }: { storeId?: string }) {
   const [page, setPage] = useState(1);
@@ -48,9 +55,15 @@ export function Stores({ storeId }: { storeId?: string }) {
             </p>
           )}
           {detail?.error && (
-            <p className="notice error" role="alert">
-              {detail.error}
-            </p>
+            <DataState
+              kind="error"
+              compact
+              title="Store inventory is unavailable"
+              description={requestErrorDescription(
+                detail.error,
+                'store inventory',
+              )}
+            />
           )}
           {detail?.data && (
             <>
@@ -102,7 +115,24 @@ export function Stores({ storeId }: { storeId?: string }) {
           )}
         </section>
       )}
-      <section className="panel">
+      <section className="panel stores-table-panel">
+        <div className="panel-header screen-data-heading">
+          <div>
+            <span className="screen-section-kicker">STORE NETWORK</span>
+            <h2>Dark stores</h2>
+            <p>
+              {stores
+                ? `${stores.total} ${stores.total === 1 ? 'location' : 'locations'} registered`
+                : 'Store readiness, capacity, and inventory status.'}
+            </p>
+          </div>
+          {stores && (
+            <span className="screen-count-chip">
+              <strong>{stores.total}</strong>
+              <span>{stores.total === 1 ? 'location' : 'locations'}</span>
+            </span>
+          )}
+        </div>
         <div className="table-scroll">
           <table aria-label="Dark stores">
             <thead>
@@ -152,9 +182,12 @@ export function Stores({ storeId }: { storeId?: string }) {
           </p>
         )}
         {listing?.error && (
-          <p className="notice error" role="alert">
-            {listing.error}
-          </p>
+          <DataState
+            kind="error"
+            compact
+            title="Store data is unavailable"
+            description={requestErrorDescription(listing.error, 'stores')}
+          />
         )}
         {stores?.items.length === 0 && (
           <p className="notice">No stores found.</p>
