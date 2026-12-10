@@ -23,6 +23,7 @@ class DispatchPlan(Base):
         ForeignKey("simulation_runs.id"), index=True
     )
     unassigned_orders: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    diagnostics: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     is_simulated: Mapped[bool]
     assignments: Mapped[list["DispatchAssignment"]] = relationship(
         cascade="all, delete-orphan", passive_deletes=True

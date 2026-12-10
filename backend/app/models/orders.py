@@ -33,6 +33,9 @@ class Order(Base):
     assigned_rider_id: Mapped[UUID | None] = mapped_column(ForeignKey("riders.id"), index=True)
     batch_id: Mapped[UUID | None] = mapped_column(ForeignKey("order_batches.id"), index=True)
     route_plan_id: Mapped[UUID | None] = mapped_column(ForeignKey("route_plans.id"), index=True)
+    simulation_run_id: Mapped[UUID | None] = mapped_column(
+        ForeignKey("simulation_runs.id"), index=True
+    )
     delivered_at: Mapped[Timestamp | None]
     is_simulated: Mapped[bool] = mapped_column(index=True)
     items: Mapped[list["OrderItem"]] = relationship(

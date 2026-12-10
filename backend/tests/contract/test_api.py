@@ -39,8 +39,6 @@ def test_contract_export_matches_runtime(client: TestClient) -> None:
 @pytest.mark.parametrize(
     ("method", "path", "body"),
     [
-        ("POST", "/dispatch/optimize", {"mode": "optimized"}),
-        ("GET", f"/dispatch/plans/{ID}", None),
         ("POST", "/simulations?mode=baseline", {"name": "Demo"}),
         ("GET", "/simulations?status=queued", None),
         ("GET", f"/simulations/{ID}", None),
@@ -64,6 +62,7 @@ def test_typed_stubs(client: TestClient, method: str, path: str, body: object) -
         "/orders?page_size=101",
         "/orders?status=ready",
         "/orders/not-a-uuid",
+        "/dispatch/plans/not-a-uuid",
         "/map/operations?south=2",
         "/map/operations?south=8&west=2&north=6&east=9",
         "/analytics/comparison",
@@ -153,7 +152,13 @@ def test_cors_preflight(client: TestClient) -> None:
     assert response.headers["access-control-allow-origin"] == origin
 
 
-def test_socket_closes_without_sending_synthetic_events(client: TestClient) -> None:
+def test_socket_reports_database_outage(client: TestClient, monkeypatch) -> None:
+    import psycopg
+
+    async def unavailable(*_args, **_kwargs):
+        raise psycopg.OperationalError("Database unavailable")
+
+    monkeypatch.setattr(psycopg.AsyncConnection, "connect", unavailable)
     with client.websocket_connect(PREFIX + "/ws/operations") as websocket:
         message = websocket.receive()
     assert message["type"] == "websocket.close"

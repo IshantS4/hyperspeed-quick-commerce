@@ -14,13 +14,11 @@ flowchart LR
     DOMAIN --> ROUTES["RoutingProvider"]
     SVC --> REPO["Repositories and SQLAlchemy"]
     REPO --> PG["PostgreSQL"]
-    SVC -->|"After commit"| EVENTS["Realtime publisher"]
-    EVENTS --> RT
-    EVENTS -.-> REDIS["Optional Redis cache and pub/sub"]
-    GRID -.-> REDIS
+    PG -->|"Committed NOTIFY"| RT
+    GRID -.-> REDIS["Optional Redis Geo-Grid snapshots"]
 ```
 
-FastAPI handles request validation and response serialization. Application services orchestrate order creation, assignment, ETA, simulation, and reads. Domain services enforce constraints and compute dispatch decisions. Repositories manage SQLAlchemy persistence and Alembic migrations. Use inventory, order, and rider checks in the same transaction that commits a plan so concurrent requests cannot double-reserve stock or over-allocate riders.
+FastAPI handles request validation and response serialization. Application services orchestrate order creation, assignment, ETA, simulation, and reads. Domain services enforce constraints and compute dispatch decisions. Repositories manage SQLAlchemy persistence and Alembic migrations. Phase 3 dispatch holds order, rider, store and SKU locks during planning and writes the plan in that transaction. PostgreSQL delivers the queued dispatch notifications to WebSocket listeners after commit.
 
 The frontend loads versioned REST snapshots, renders decisions and KPIs, and sends user intent. It refreshes snapshots on WebSocket reconnect or sequence gaps and marks stale data while disconnected. Route overlays use backend geometry when available.
 

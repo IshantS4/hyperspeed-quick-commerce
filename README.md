@@ -1,6 +1,6 @@
 # HyperSpeed Quick Commerce
 
-Phase 2 provides a PostgreSQL-backed orders, fleet, inventory, dashboard and map API, with repeatable Bengaluru demo data. The backend serves interactive docs at http://127.0.0.1:8000/docs and the frontend runs at http://localhost:5173.
+HyperSpeed provides PostgreSQL-backed orders, fleet, inventory, dashboard and map APIs with repeatable Bengaluru demo data. Phase 3 adds dispatch optimization with inventory reservations, rider matching, batching, routes and customer ETAs. The backend serves interactive docs at http://127.0.0.1:8000/docs and the frontend runs at http://localhost:5173.
 
 ## Prerequisites
 
@@ -36,7 +36,13 @@ npm ci
 npm run dev
 ```
 
-Vite can run with the backend offline. Overview displays connection status. Set `VITE_API_BASE_URL` if using a different API origin. The core API and demo use no paid keys or routing service. OSRM remains optional for later routing work.
+Vite can run with the backend offline. Overview displays connection status. Set `VITE_API_BASE_URL` if using a different API origin.
+
+## Dispatch a demo order
+
+Create a fresh simulated order with `POST /api/v1/orders` using a seeded SKU such as `SKU-MILK-1L`. Call `POST /api/v1/dispatch/optimize` with `{"mode":"optimized","order_ids":["<order-id>"]}`, then read the saved plan using its `dispatch_plan_id`. The [API contract](docs/API_CONTRACT.md) lists the request scope and response fields. Seeded orders and riders use real elapsed time for SLA and break deadlines, so old seeded records can expire.
+
+The default routing provider uses a deterministic synthetic Bengaluru road graph with `OSRM_ENABLED=false`. To use an optional OSRM instance, set `OSRM_ENABLED=true` and use an `OSRM_BASE_URL` reachable from the backend container. For example, use `http://host.docker.internal:5000` for a host service on Docker Desktop or `http://osrm:5000` for a Compose service. Set `GEO_GRID_REDIS_ENABLED=true` to use Redis for planning-cycle Geo-Grid snapshots.
 
 ## Checks and contract generation
 

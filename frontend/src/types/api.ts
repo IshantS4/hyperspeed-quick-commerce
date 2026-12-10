@@ -453,6 +453,22 @@ export interface components {
             /** Store Scores */
             store_scores: components["schemas"]["StoreScore"][];
         };
+        /** DispatchDiagnostics */
+        DispatchDiagnostics: {
+            /** Decision Latency Seconds */
+            decision_latency_seconds: number;
+            /** Fallback Reason */
+            fallback_reason: string | null;
+            /** Fallback Used */
+            fallback_used: boolean;
+            geo_grid_status: components["schemas"]["HealthStatus"];
+            mode: components["schemas"]["DispatchMode"];
+            /** Optimization Config Version */
+            optimization_config_version: string;
+            /** Solver Duration Seconds */
+            solver_duration_seconds: number;
+            solver_status: components["schemas"]["SolverStatus"];
+        };
         /**
          * DispatchMode
          * @enum {string}
@@ -480,6 +496,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            diagnostics?: components["schemas"]["DispatchDiagnostics"] | null;
             /**
              * Dispatch Plan Id
              * Format: uuid
@@ -1434,6 +1451,15 @@ export interface operations {
                     "application/json": components["schemas"]["DispatchPlan"];
                 };
             };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -1445,15 +1471,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Phase 1 contract stub */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1483,6 +1500,15 @@ export interface operations {
                     "application/json": components["schemas"]["DispatchPlan"];
                 };
             };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             /** @description Invalid request */
             422: {
                 headers: {
@@ -1494,15 +1520,6 @@ export interface operations {
             };
             /** @description Unexpected server error */
             500: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description Phase 1 contract stub */
-            501: {
                 headers: {
                     [name: string]: unknown;
                 };

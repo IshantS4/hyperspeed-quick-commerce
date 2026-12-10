@@ -41,6 +41,9 @@ class Settings(BaseSettings):
     inventory_provider_api_key: SecretStr = Field(default=SecretStr(""))
 
     geo_grid_cell_size_meters: PositiveInt = 500
+    geo_grid_redis_enabled: bool = False
+    geo_grid_max_search_rings: PositiveInt = 24
+    geo_grid_candidate_limit: PositiveInt = 12
     reoptimization_interval_seconds: PositiveInt = DEFAULT_PLANNING_WINDOW_SECONDS
     order_sla_seconds: PositiveInt = 1200
     sla_at_risk_window_seconds: PositiveInt = 300
@@ -53,11 +56,21 @@ class Settings(BaseSettings):
     default_store_load_capacity: PositiveInt = 20
     default_rider_max_order_capacity: PositiveInt = 3
     rider_max_workload_seconds: PositiveInt = 28800
+    rider_max_shift_seconds: PositiveInt = 28800
     rider_max_work_before_break_seconds: PositiveInt = 14400
     rider_break_duration_seconds: PositiveInt = 1800
     max_batch_order_count: PositiveInt = 3
     max_batch_distance_meters: PositiveInt = 5000
     max_batch_duration_seconds: PositiveInt = 900
+    max_batch_dropoff_separation_meters: PositiveInt = 1500
+    dispatch_picking_seconds: PositiveInt = 60
+    dispatch_dropoff_service_seconds: PositiveInt = 20
+    routing_timeout_seconds: PositiveFloat = 0.5
+    routing_rain_multiplier: float = Field(default=1.0, ge=1, allow_inf_nan=False)
+    local_road_spacing_meters: PositiveInt = 400
+    local_road_radius_meters: PositiveInt = 12000
+    simulated_road_detour_ratio: float = Field(default=1.35, gt=1, allow_inf_nan=False)
+    simulated_speed_meters_per_second: PositiveFloat = 5.5
 
     simulation_default_store_count: PositiveInt = DEFAULT_STORE_COUNT
     simulation_default_rider_count: PositiveInt = DEFAULT_RIDER_COUNT

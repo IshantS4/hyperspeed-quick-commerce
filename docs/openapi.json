@@ -408,6 +408,61 @@
         "title": "DispatchCandidate",
         "type": "object"
       },
+      "DispatchDiagnostics": {
+        "additionalProperties": false,
+        "properties": {
+          "decision_latency_seconds": {
+            "minimum": 0.0,
+            "title": "Decision Latency Seconds",
+            "type": "number"
+          },
+          "fallback_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fallback Reason"
+          },
+          "fallback_used": {
+            "title": "Fallback Used",
+            "type": "boolean"
+          },
+          "geo_grid_status": {
+            "$ref": "#/components/schemas/HealthStatus"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/DispatchMode"
+          },
+          "optimization_config_version": {
+            "title": "Optimization Config Version",
+            "type": "string"
+          },
+          "solver_duration_seconds": {
+            "minimum": 0.0,
+            "title": "Solver Duration Seconds",
+            "type": "number"
+          },
+          "solver_status": {
+            "$ref": "#/components/schemas/SolverStatus"
+          }
+        },
+        "required": [
+          "mode",
+          "optimization_config_version",
+          "solver_status",
+          "solver_duration_seconds",
+          "fallback_used",
+          "fallback_reason",
+          "decision_latency_seconds",
+          "geo_grid_status"
+        ],
+        "title": "DispatchDiagnostics",
+        "type": "object"
+      },
       "DispatchMode": {
         "enum": [
           "baseline",
@@ -434,6 +489,7 @@
             "anyOf": [
               {
                 "exclusiveMinimum": 0.0,
+                "maximum": 2147483647.0,
                 "type": "integer"
               },
               {
@@ -476,6 +532,16 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "diagnostics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DispatchDiagnostics"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "dispatch_plan_id": {
             "format": "uuid",
@@ -3033,6 +3099,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3052,16 +3128,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Optimize Dispatch",
@@ -3096,6 +3162,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -3115,16 +3191,6 @@
               }
             },
             "description": "Unexpected server error"
-          },
-          "501": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Phase 1 contract stub"
           }
         },
         "summary": "Get Dispatch Plan",
@@ -4291,7 +4357,7 @@
       "message": {
         "$ref": "#/components/schemas/OperationsEvent"
       },
-      "phase_1_close_code": 1013
+      "unavailable_close_code": 1013
     }
   }
 }

@@ -52,7 +52,8 @@ The normal lifecycle is `placed → accepted → picking → ready_for_dispatch 
 ## Dispatch and ETA
 
 - `DispatchCandidate` is a nearby candidate considered by the backend. `StoreScore` and `RiderAssignment` expose structured estimates, eligibility, and diagnostics.
-- `OrderBatch` records member order IDs, stop order, estimated savings, distance, and time. `RoutePlan` contains ordered `RouteStop` entries, routing mode, cost totals, and solver status.
+- `OrderBatch` records estimated savings, distance and time. Its dispatch assignment holds the member order IDs and references the `RoutePlan`, which holds the ordered `RouteStop` entries, routing mode and solver status.
+- `DispatchPlan.diagnostics` records the optimization config version, solver and fallback metadata, latency, and Geo-Grid status. Stored plans from before migration `0002` can have null diagnostics.
 - `EtaPrediction` carries `order_id`, `predicted_eta_at`, `eta_seconds`, `model_version`, `calculated_at`, and `is_simulated`, plus `confidence` or a documented uncertainty range if available. Pending or unavailable predictions use a null prediction with an `EtaStatus`.
 
 ## Simulation

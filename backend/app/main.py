@@ -34,7 +34,7 @@ def add_openapi_contract(app: FastAPI, settings: Settings) -> dict[str, Any]:
         document["x-websocket"] = {
             f"{settings.api_v1_prefix}/ws/operations": {
                 "message": {"$ref": "#/components/schemas/OperationsEvent"},
-                "phase_1_close_code": 1013,
+                "unavailable_close_code": 1013,
             }
         }
         app.openapi_schema = document

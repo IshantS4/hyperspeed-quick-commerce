@@ -155,7 +155,7 @@ Health returns HTTP 200 and a snapshot of the most recent probe results. Postgre
 }
 ```
 
-Orders, stores, riders, dashboard and map operations read and write PostgreSQL. Dispatch, simulation and analytics operations validate input and return HTTP 501 with `NOT_IMPLEMENTED`. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`. Missing orders, stores, riders and paths yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
+Orders, stores, riders, dashboard, map and dispatch operations read and write PostgreSQL. Simulation and analytics operations validate input and return HTTP 501 with `NOT_IMPLEMENTED`. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`. Missing resource reads and unknown simulation run IDs yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
 
 | Operation | Request schema or parameters | Success response in OpenAPI |
 |---|---|---|
@@ -185,7 +185,7 @@ Order creation combines repeated SKU entries by summing their integer quantities
 
 For active orders, `breached` means the deadline has passed. `at_risk` means the deadline is still open and either within `SLA_AT_RISK_WINDOW_SECONDS` (300 seconds by default) or earlier than the latest predicted arrival. The remaining active orders are `within_sla`. Delivered orders are classified by actual delivery time. Cancelled orders are excluded from SLA-filtered results.
 
-Supply all four map bounds together when using a viewport. Points on a boundary are included, and `west > east` crosses the antimeridian. The map returns active orders and their saved routes, scoped to routes with at least one stop in the viewport when bounds are supplied. `geo_grid_cells` is empty in Phase 2.
+Supply all four map bounds together when using a viewport. Points on a boundary are included, and `west > east` crosses the antimeridian. The map returns active orders and their saved routes, scoped to routes with at least one stop in the viewport when bounds are supplied. Phase 3 uses the Geo-Grid internally for dispatch candidate selection. The map's `geo_grid_cells` array remains empty until viewport overlays are implemented.
 
 Dashboard `orders_per_hour` counts placements over the preceding hour, `delayed_order_count` counts active orders past SLA, and `average_eta_seconds` averages remaining time for active orders with forecasts, floored at zero per order. `rider_utilization_percent` is the share of non-offline riders whose recorded status is `assigned` or `on_delivery`, and is null when no riders are online. Dashboard and map snapshots that include demo records report `data_mode: simulation`.
 
@@ -193,9 +193,43 @@ Simulation `mode` defaults to `optimized`. Omitted or null numeric simulation se
 
 From the frontend, call `apiClient.GET('/api/v1/health')` for service status or `apiClient.GET('/api/v1/orders', { params: { query: { page: 1, status: 'placed' } } })` to retrieve the first page of placed orders.
 
+### Dispatch planning and retrieval
+
+Call `POST /api/v1/dispatch/optimize` with a `DispatchOptimizeRequest`. For example:
+
+```json
+{
+  "mode": "optimized",
+  "simulation_run_id": null,
+  "planning_window_seconds": 30,
+  "order_ids": []
+}
+```
+
+An empty `order_ids` array selects unassigned orders in `placed`, `accepted`, `picking`, or `ready_for_dispatch` in scope. With a run ID, selection is limited to simulated orders linked to that run. Without a run ID, selection covers orders without a run. Stores and riders are matched within the order's live or simulated data mode. In an explicit list, duplicate IDs are evaluated once. Unknown, out-of-scope and ineligible orders appear in `unassigned_orders` with reason codes. The planning window defaults to `REOPTIMIZATION_INTERVAL_SECONDS` and describes the cycle cadence. Solver timeout is a separate backend setting.
+
+`optimized` uses weighted store scoring, savings-based batching and rider matching. `baseline` uses the nearest eligible store by routed distance and the first feasible rider by shift start and ID within the candidate search, with single-order routes. Placed orders get a stock reservation. Accepted, picking, and ready orders use their existing reservations. A successful call returns HTTP 200 with the persisted `DispatchPlan`, including cycles with unassigned orders and empty cycles. Read it back with `GET /api/v1/dispatch/plans/{dispatch_plan_id}`. Saved route stops and `routing_mode` are available in the map snapshot. The assignment ETA is the final batch delivery timestamp. Fetch each order's ETA from `GET /api/v1/orders/{order_id}/eta`.
+
+Phase 3 adds the nullable `diagnostics` object to `DispatchPlan`. Earlier saved plans can return null. Newly saved plans include these fields:
+
+| Field | Python / JSON type | Example |
+| --- | --- | --- |
+| `mode` | `DispatchMode` / string | `optimized` |
+| `optimization_config_version` | `str` / string | `"1"` |
+| `solver_status` | `SolverStatus` / string | `fallback` |
+| `solver_duration_seconds` | nonnegative `float` / number, seconds | `0.001` |
+| `fallback_used` | `bool` / boolean | `true` |
+| `fallback_reason` | `str \| None` / string or null | `insufficient_feasible_rider_slots` |
+| `decision_latency_seconds` | nonnegative `float` / number, seconds | `0.04` |
+| `geo_grid_status` | `HealthStatus` / string | `degraded` |
+
+`optimal` describes the one-to-one rider assignment matrix. Multi-stop route solver status is recorded on each `RoutePlan`.
+
+For typed clients, call `apiClient.POST('/api/v1/dispatch/optimize', { body: { mode: 'optimized', order_ids } })`. Apply migration `0002` and regenerate TypeScript API types when upgrading.
+
 ## WebSocket contract
 
-Connect to `WS /api/v1/ws/operations`. The Phase 1 stub accepts the WebSocket handshake and closes with code 1013. The OpenAPI `x-websocket` extension references the future message schema.
+Connect to `WS /api/v1/ws/operations` for committed dispatch plan, assignment, route, store, rider and order updates. Fetch the corresponding REST resource using the IDs in the event data. Sequence numbers start at 1 per connection. On reconnect, refresh the REST state to recover missed updates. The server closes with code 1013 if the PostgreSQL notification feed is unavailable.
 
 Every message uses this envelope.
 

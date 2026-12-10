@@ -28,10 +28,13 @@ def rider_is_eligible(
         return False
 
     projected_end = now + timedelta(seconds=expected_work_seconds)
+    shift_end = rider.on_shift_since + timedelta(seconds=settings.rider_max_shift_seconds)
     current_workload = rider.workload_seconds_today
     return (
         now < rider.break_due_at
         and projected_end <= rider.break_due_at
+        and now < shift_end
+        and projected_end <= shift_end
         and current_workload < settings.rider_max_workload_seconds
         and current_workload + expected_work_seconds <= settings.rider_max_workload_seconds
         and rider.current_order_count + order_count <= rider.max_order_capacity

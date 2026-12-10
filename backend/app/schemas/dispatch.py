@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import Field, NonNegativeFloat, NonNegativeInt, PositiveInt
 
-from app.domain.enums import DispatchMode, RoutingMode, SolverStatus, StopType
+from app.domain.enums import DispatchMode, HealthStatus, RoutingMode, SolverStatus, StopType
 from app.schemas.common import (
     ContractModel,
     Coordinate,
@@ -94,6 +94,17 @@ class UnassignedOrder(ContractModel):
     decision_reasons: list[DecisionReason]
 
 
+class DispatchDiagnostics(ContractModel):
+    mode: DispatchMode
+    optimization_config_version: str
+    solver_status: SolverStatus
+    solver_duration_seconds: NonNegativeFloat
+    fallback_used: bool
+    fallback_reason: str | None
+    decision_latency_seconds: NonNegativeFloat
+    geo_grid_status: HealthStatus
+
+
 class DispatchPlan(ContractModel):
     dispatch_plan_id: UUID
     created_at: UtcTimestamp
@@ -102,12 +113,15 @@ class DispatchPlan(ContractModel):
     unassigned_order_ids: list[UUID]
     unassigned_orders: list[UnassignedOrder]
     is_simulated: bool
+    diagnostics: DispatchDiagnostics | None = None
 
 
 class DispatchOptimizeRequest(ContractModel):
     mode: DispatchMode
     simulation_run_id: UUID | None = None
     planning_window_seconds: PositiveInt | None = Field(
-        default=None, description="Uses REOPTIMIZATION_INTERVAL_SECONDS when omitted or null."
+        default=None,
+        le=2_147_483_647,
+        description="Uses REOPTIMIZATION_INTERVAL_SECONDS when omitted or null.",
     )
     order_ids: list[UUID] = Field(default_factory=list)
