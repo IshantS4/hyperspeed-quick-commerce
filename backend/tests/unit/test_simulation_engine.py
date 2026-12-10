@@ -1,11 +1,17 @@
+from collections import Counter
+from contextlib import ExitStack
 from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from sqlalchemy import event
+from sqlalchemy.orm.attributes import NO_VALUE
 
 from app.core.config import Settings
 from app.domain.enums import DispatchMode, DisruptionType, OrderStatus, RiderStatus
+from app.domain.state_machine import validate_order_transition
 from app.metrics.kpi import DecisionLatency, calculate_kpis
+from app.models import InventoryItem, Order, Rider, Store
 from app.schemas.simulation import ScheduledDisruption, SimulationCreateRequest
 from app.simulation.engine import SimulationEngine, timestamp
 from app.simulation.generator import ScenarioGenerator, create_scenario, normalize_disruption
@@ -48,6 +54,62 @@ def disruption(kind, offset, **kwargs):
     return normalize_disruption(
         ScheduledDisruption(disruption_type=kind, starts_at_seconds=offset, **kwargs), offset
     )
+
+
+def audit_safety(engine):
+    transitions = Counter()
+
+    def check_transition(order, status, previous, initiator):
+        if previous is NO_VALUE:
+            assert status == OrderStatus.PLACED
+        else:
+            validate_order_transition(previous, status)
+            transitions[status] += 1
+
+    def check_inventory(item, available, previous, initiator):
+        assert 0 <= (item.reserved_quantity or 0) <= available
+
+    def check_store_load(store, load, previous, initiator):
+        assert 0 <= load <= store.load_capacity
+
+    def check_rider_load(rider, orders, previous, initiator):
+        assert 0 <= orders <= rider.max_order_capacity
+        if previous is not NO_VALUE and orders > previous:
+            assert rider.status == RiderStatus.AVAILABLE
+            assert not engine.clocks[rider.id].on_break
+            assert rider.on_shift_since <= timestamp(engine.now) < rider.break_due_at
+
+    listeners = (
+        (Order.status, check_transition),
+        (InventoryItem.available_quantity, check_inventory),
+        (Store.current_load, check_store_load),
+        (Rider.current_order_count, check_rider_load),
+    )
+    assert all(
+        0 <= item.reserved_quantity <= item.available_quantity
+        for stock in engine.data.stock.values()
+        for item in stock.values()
+    )
+    with ExitStack() as stack:
+        for attribute, listener in listeners:
+            event.listen(attribute, "set", listener)
+            stack.callback(event.remove, attribute, "set", listener)
+        engine.advance(engine.duration, inclusive=True)
+    assert transitions[OrderStatus.ASSIGNED] > 0
+    assert transitions[OrderStatus.DELIVERED] == engine.kpis().delivered_order_count > 0
+    return transitions
+
+
+@pytest.mark.parametrize("mode", list(DispatchMode))
+def test_disrupted_simulation_preserves_hard_constraints(mode):
+    config = scenario(scheduled_disruptions=None)
+    engine = SimulationEngine(config, uuid4(), mode)
+    audit_safety(engine)
+    assert {event.disruption_type for event in engine.events_by_id.values()} == {
+        DisruptionType.DEMAND_SURGE,
+        DisruptionType.RAIN,
+        DisruptionType.STORE_STOCK_OUT,
+    }
 
 
 def test_demo_scale_and_peak_generation():

@@ -68,14 +68,14 @@ const fullMetrics = [
   matchedMetrics[2],
   {
     key: 'decision_latency_p50_seconds',
-    title: 'Solver latency p50',
+    title: 'Decision latency p50',
     unit: 's',
     formula:
       '50th percentile of measured planning-cycle wall-clock compute durations.',
   },
   {
     key: 'decision_latency_p95_seconds',
-    title: 'Solver latency p95',
+    title: 'Decision latency p95',
     unit: 's',
     formula:
       '95th percentile of measured planning-cycle wall-clock compute durations.',

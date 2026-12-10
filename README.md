@@ -1,6 +1,6 @@
 # HyperSpeed Quick Commerce
 
-HyperSpeed provides PostgreSQL-backed orders, fleet, inventory, dashboard and map APIs with repeatable Bengaluru demo data. Phase 3 adds dispatch optimization with inventory reservations, rider matching, batching, routes and customer ETAs. The backend serves interactive docs at http://127.0.0.1:8000/docs and the frontend runs at http://localhost:5173.
+HyperSpeed provides a PostgreSQL-backed operations dashboard, dispatch optimization and paired simulations with reproducible Bengaluru demo data. The dashboard runs at http://localhost:5173 and Swagger UI at http://localhost:8000/docs.
 
 ## Prerequisites
 
@@ -8,7 +8,7 @@ Install Docker Desktop with Docker Compose. For the frontend, install Node.js 22
 
 ## Backend on Windows and macOS
 
-Run from the repository root.
+Start Docker Desktop and run from the repository root. Compose uses `.env` overrides when present and defaults to `OSRM_ENABLED=false`, which uses the synthetic local road graph without a paid API key.
 
 ```shell
 docker compose up -d --build --wait backend
@@ -44,33 +44,61 @@ Create a fresh simulated order with `POST /api/v1/orders` using a seeded SKU suc
 
 The default routing provider uses a deterministic synthetic Bengaluru road graph with `OSRM_ENABLED=false`. To use an optional OSRM instance, set `OSRM_ENABLED=true` and use an `OSRM_BASE_URL` reachable from the backend container. For example, use `http://host.docker.internal:5000` for a host service on Docker Desktop or `http://osrm:5000` for a Compose service. Set `GEO_GRID_REDIS_ENABLED=true` to use Redis for planning-cycle Geo-Grid snapshots.
 
-## Run paired simulations
+## One-command Windows judge demo
+
+With the frontend running in its own terminal, run this from the repository root in PowerShell. The script checks Docker, brings up the backend and its dependencies, applies migrations, waits for API readiness and seeds the demo data. It submits both policies for the fixed 24-hour seed-42 scenario with demand surge, rain and store stock-out enabled, waits for the saved comparison and prints the two run IDs and URLs. A rerun creates a new pair and reuses the seeded operations data.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\judge_demo.ps1
+```
+
+### 11-step judge walkthrough
+
+Use a freshly seeded database for the live assignment steps so rider shifts are current. On repeat demos with expired shifts, the saved simulation route sample includes the assignment, decision reasons and ETA predictions.
+
+1. Run `judge_demo.ps1` to start the seed-42 simulated day with 3 stores, 30 riders and 2,000 base orders. Open the dashboard while the pair runs.
+2. Open **Stores** for SKU quantities and **Live Map** for rider positions and active order density.
+3. Use **Orders → Place Test Order** to create a fresh simulated order with an in-stock SKU such as `SKU-MILK-1L`. Toggle **Geo-Grid** in **Live Map** and inspect stores and riders near the order's cell.
+4. On **Overview**, select **Run Dispatch Optimize** and read the assignment's store, rider and decision reasons. The saved plan in Swagger also lists unassigned orders and their rejection reasons.
+5. Show a **Batch** in Dispatch results or open `GET /api/v1/simulations/{run_id}` in Swagger with the optimized run ID and inspect `dispatch_sample.route.order_ids` for a saved multi-order route.
+6. In **Live Map**, select a dispatched route for its stops and ETAs. For the saved simulation sample, inspect `dispatch_sample.route` and `eta_predictions` in Swagger.
+7. In **Simulation**, keep **Pace run for live disruptions** enabled and select **Run optimized**. Around 32,400 simulated seconds (09:00), inject **Rain** under **Live disruptions**. Use the printed pair for the scheduled-disruption comparison.
+8. Read the **Disruption log** for ETA refreshes, affected routes and the resulting replan. The saved run detail in Swagger contains affected route and order IDs in each adaptation.
+9. Open **Analytics**, paste the baseline and optimized IDs printed by the script, and select **Compare runs**.
+10. Review the full-run and paired-cohort charts for delivery time, SLA, cost per order, orders per rider-hour, ETA error and decision latency. Use each chart's formula button and check the delivered and undelivered counts.
+11. In **Simulation → Saved runs**, copy both run IDs and open **View config** to capture the seed, schedule and settings for replay.
+
+## Simulation and benchmark CLI
 
 ```powershell
 docker compose exec -T -w / backend python scripts/run_simulation.py
 docker compose exec -T -w / backend python scripts/benchmark_dispatch.py
 ```
 
-The simulation CLI saves both policies and prints their run IDs and comparison. The benchmark measures optimized dispatch with 550 simultaneous active orders. See [Simulation and benchmarks](docs/SIMULATION_AND_BENCHMARKS.md) for quick runs, live disruptions, KPI definitions and measured results.
+Compose mounts scripts at `/scripts`, so `-w /` resolves the relative script paths above. The simulation CLI saves both policies and prints their run IDs and comparison. The benchmark measures optimized dispatch with 550 simultaneous active orders. See [Simulation and benchmarks](docs/SIMULATION_AND_BENCHMARKS.md) for quick runs, live disruptions, KPI definitions and measured results.
 
 ## Checks and contract generation
 
 Run backend checks from the repository root with the Compose services running. The integration suite creates and drops temporary PostgreSQL schemas, leaving seeded data available between runs.
 
 ```shell
+docker compose exec backend alembic current --check-head
 docker compose exec backend alembic check
-docker compose exec backend ruff check app alembic tests /scripts
-docker compose exec backend python -m pytest
-docker compose exec backend python /scripts/export_openapi.py
+docker compose exec backend ruff check .
+docker compose exec backend ruff check --config pyproject.toml /scripts
+docker compose exec backend pytest
+docker compose exec -w / backend python scripts/export_openapi.py
 ```
 
-Run frontend checks from the repository root on Windows.
+Run frontend checks from `frontend/` on Windows.
 
 ```powershell
-npm.cmd --prefix frontend run generate:api
-npm.cmd --prefix frontend run lint
-npm.cmd --prefix frontend run typecheck
-npm.cmd --prefix frontend test
+npm.cmd run generate:api
+git diff --exit-code -- ../docs/openapi.json src/types/api.ts
+npm.cmd run typecheck
+npm.cmd run lint
+npm.cmd test
+npm.cmd run build
 ```
 
 On macOS, use `npm` in place of `npm.cmd`.

@@ -22,6 +22,7 @@ from app.domain.enums import (
     RoutingMode,
     StopType,
 )
+from app.domain.state_machine import validate_order_transition
 from app.integrations.routing import routing_provider
 from app.metrics.kpi import DecisionLatency, calculate_kpis
 from app.models import InventoryItem, Order, Rider
@@ -59,6 +60,12 @@ PREVIEW_LIMIT = 25
 
 def timestamp(offset: float) -> datetime:
     return SIMULATION_START + timedelta(seconds=offset)
+
+
+def advance_order(order: Order, *statuses: OrderStatus) -> None:
+    for status in statuses:
+        validate_order_transition(order.status, status)
+        order.status = status
 
 
 @dataclass
@@ -377,8 +384,14 @@ class SimulationEngine:
         self.change_status(rider, RiderStatus.ASSIGNED)
         for order, eta in zip(orders, dispatch.eta_predictions, strict=True):
             del self.pending[order.id]
-            order.status = OrderStatus.ASSIGNED
             order.assigned_store_id = store.id
+            advance_order(
+                order,
+                OrderStatus.ACCEPTED,
+                OrderStatus.PICKING,
+                OrderStatus.READY_FOR_DISPATCH,
+                OrderStatus.ASSIGNED,
+            )
             order.assigned_rider_id = rider.id
             order.route_plan_id = route.id
             self.first_etas[order.id] = eta.predicted_eta_at
@@ -444,11 +457,13 @@ class SimulationEngine:
             self.data.stores[route.store_id].current_load -= len(route.order_ids)
             self.change_status(rider, RiderStatus.ON_DELIVERY)
             for order_id in route.order_ids:
-                self.placed[order_id].status = OrderStatus.OUT_FOR_DELIVERY
+                advance_order(
+                    self.placed[order_id], OrderStatus.PICKED_UP, OrderStatus.OUT_FOR_DELIVERY
+                )
             self.replan = True
         else:
             order = self.placed[stop.order_id]
-            order.status = OrderStatus.DELIVERED
+            advance_order(order, OrderStatus.DELIVERED)
             order.delivered_at = timestamp(self.now)
             self.completed_distance += trip.distance_since_delivery
             trip.distance_since_delivery = 0

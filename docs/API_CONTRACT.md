@@ -144,7 +144,7 @@ The backend creates the order ID and sets the initial status. This example shows
 - Dispatch returns a plan with `dispatch_plan_id`, `created_at`, `planning_window_seconds`, `assignments`, `unassigned_order_ids`, reasons for unassigned orders, and `is_simulated`. Each plan assignment includes `order_ids`, `store_id`, `rider_id`, `batch_id`, `route_plan_id`, `predicted_eta_at`, `estimated_delivery_time_seconds`, `estimated_distance_meters`, and `decision_reasons`.
 - Simulation reads expose run status, persisted scenario configuration, results, and KPI snapshots as applicable. Disruption injection targets an active run and supports the values in `DisruptionType`. Comparisons use the documented [KPI formulas and cohorts](SIMULATION_AND_BENCHMARKS.md#kpi-definitions).
 
-### Phase 2 behavior and request parameters
+### Readiness and request parameters
 
 Health returns HTTP 200 and a snapshot of the most recent probe results. PostgreSQL must accept a connection and execute `SELECT 1`, Redis must answer `PING`, and enabled OSRM must return an `Ok` response with a waypoint from its nearest-road service. The dependency status values are `available`, `unavailable`, and `disabled` (OSRM only). The overall status is `degraded` when a required or enabled service is unavailable. `ready` is true when PostgreSQL is available. A readiness consumer must inspect the body.
 
@@ -160,7 +160,7 @@ Health returns HTTP 200 and a snapshot of the most recent probe results. Postgre
 }
 ```
 
-Orders, stores, riders, dashboard, map and dispatch operations read and write PostgreSQL. Simulation and analytics operations validate input and return HTTP 501 with `NOT_IMPLEMENTED`. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`. Missing resource reads and unknown simulation run IDs yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
+Operations data, dispatch plans and simulation results are persisted in PostgreSQL. Analytics compares saved simulation runs. Invalid inputs yield HTTP 422 with `VALIDATION_ERROR`. Missing resource reads and unknown simulation run IDs yield HTTP 404 with `NOT_FOUND`. Unexpected errors use HTTP 500 with `INTERNAL_SERVER_ERROR`. Each validation detail contains a `location` array of field names or indices and a machine-readable `type`.
 
 | Operation | Request schema or parameters | Success response in OpenAPI |
 |---|---|---|

@@ -2,13 +2,21 @@
 
 ## Run the demo
 
+Run the fixed judge pair from the repository root on Windows. The script starts the Docker backend, applies migrations, seeds the operations data and waits for the saved comparison.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\judge_demo.ps1
+```
+
+For configurable runs, use the simulation CLI directly.
+
 ```powershell
 docker compose exec -T backend alembic upgrade head
 docker compose exec -T -w / backend python scripts/run_simulation.py
 docker compose exec -T -w / backend python scripts/run_simulation.py --hours 1 --orders-per-day 480 --riders 8
 ```
 
-The default CLI submits both policies and prints the saved run IDs, final metrics and comparison. Use `--mode baseline` or `--mode optimized` for a single run, and `--scenario` for a JSON creation body. For an interactive hour, set `simulation_seconds_per_wall_second` to 120 in the creation body. While the run is running, post a disruption, then inspect run detail for the simulated trigger time, decisions, changed ETAs and example dispatch. The scenario lists the seeded store and rider IDs for targeting disruptions. The API contract documents the allowed scopes and response fields.
+The default CLI submits both policies and prints the saved run IDs, final metrics and comparison. Use `--mode baseline` or `--mode optimized` for a single run, and `--scenario` for a JSON creation body from a file or `--scenario -` to read it from standard input. `--ids-only` prints the IDs after the requested runs and comparison complete. For an interactive hour, set `simulation_seconds_per_wall_second` to 120 in the creation body. While the run is running, post a disruption, then inspect run detail for the simulated trigger time, decisions, changed ETAs and example dispatch. The scenario lists the seeded store and rider IDs for targeting disruptions. The API contract documents the allowed scopes and response fields.
 
 ## Scenario and comparison
 
@@ -38,7 +46,7 @@ An empty denominator produces null. A planning cycle can evaluate queued orders 
 
 ## Measured seed-42 demo
 
-One paired 24-hour replication on December 10, 2026, with the default scenario and local graph. Both policies received 2,157 placements including the surge.
+One paired Phase 6 replication on December 10, 2026 (IST), used the 24-hour `Bengaluru Peak Hour — Demo` scenario and `local_graph` routing. Both policies received 2,157 placements and applied the same demand surge, rain and store stock-out schedule.
 
 | Metric | Baseline | Optimized |
 |---|---:|---:|
@@ -53,8 +61,14 @@ One paired 24-hour replication on December 10, 2026, with the default scenario a
 | Rider utilization (%) | 68.025 | 65.837 |
 | Total distance (km) | 3,596.672 | 3,487.323 |
 | ETA MAE (min) | 0.030 | 0.046 |
+| Decision latency p50 (s) | 0.0165 | 0.0949 |
+| Decision latency p95 (s) | 0.0952 | 0.7807 |
 
-Run IDs are `3e7a7265-7f12-4abf-86da-56c87abd5c51` (baseline) and `47fd2a6e-31fb-4ddc-bb74-6c65bcdead81` (optimized). Whole-run averages improved 11.37% for delivery time and 0.27% relative for within-SLA rate. This pair falls short of the brief’s 15% delivery time or 20% within-SLA improvement target. The run IDs precede the matched-delivery migration and report full-run snapshots. These figures represent one synthetic seed.
+Saved run IDs are `15d54476-53fe-4701-bf5a-0e98481095d3` (baseline) and `4cc9bc6e-a3f0-4cbb-9d33-8fec1a172488` (optimized). The optimized run saved a three-order route sample. Across the full runs, optimized dispatch delivered 170 more orders and lowered mean delivery time by 11.37%. Within-SLA delivery rose by 0.26 percentage points (0.27% relative). Among 965 deliveries shared by both runs, mean delivery time fell from 16.161 to 13.833 minutes (14.41%) and within-SLA delivery rose from 99.378% to 99.689%. This synthetic seed fell short of the brief’s 15% delivery-time or 20% within-SLA improvement target.
+
+### Hard-constraint verification
+
+Deterministic replays of both saved configurations matched the order inputs and the saved operational KPIs at database precision. The [simulation safety checks](../backend/tests/unit/test_simulation_engine.py) observed inventory, store load, rider load and order status changes throughout each replay. There were zero negative-stock, capacity, on-break assignment or invalid order-transition violations across 7,770 baseline and 8,960 optimized transitions. The PostgreSQL inventory tests also passed a concurrent reservation race and verified that a rejected multi-SKU reservation leaves other stock unchanged.
 
 ### Three scaled replications
 
@@ -72,15 +86,15 @@ The one-hour CLI command above was run with `--seed 42`, `--seed 43`, and `--see
 docker compose exec -T -w / backend python scripts/benchmark_dispatch.py
 ```
 
-Measured December 10, 2026, from 19:53:59 to 19:54:10 IST using algorithm `phase4-1/dispatch-1`, seed 42, ten repetitions, 550 simultaneous active orders per repetition, six stores, 90 available riders and 40 SKUs. Each cycle assigned 120 orders. Each repetition used a fresh route cache and performed 5,696 route lookups with 1,395 provider cache misses. Rider matching reported `optimal` with no cycle-level fallback in all ten samples. The script reports UTC compute timestamps and solver status per repetition.
+Measured December 10, 2026, from 23:28:58 to 23:29:20 IST using algorithm `phase4-1/dispatch-1`, seed 42, ten repetitions, 550 simultaneous active orders per repetition, six stores, 90 available riders and 40 SKUs. Each cycle assigned 120 orders. Each repetition used a fresh route cache and performed 5,696 route lookups with 1,395 provider cache misses. Rider matching reported `optimal` with no cycle-level fallback in all ten samples. The script reports UTC compute timestamps and solver status per repetition.
 
 | Wall-clock seconds | p50 | p95 | Max |
 |---|---:|---:|---:|
-| Planning cycle | 0.918876 | 1.159824 | 1.251739 |
-| Planning cycle per active input order | 0.001671 | 0.002109 | 0.002276 |
-| Rider matching component | 0.003829 | 0.005933 | 0.006390 |
-| Local routing provider component | 0.117025 | 0.168503 | 0.170083 |
+| Planning cycle | 1.850371 | 2.495572 | 2.683950 |
+| Planning cycle per active input order | 0.003364 | 0.004537 | 0.004880 |
+| Rider matching component | 0.009729 | 0.012714 | 0.013523 |
+| Local routing provider component | 0.244405 | 0.279802 | 0.285760 |
 
-Total planning time was 9.573177 seconds across ten cycles. Aggregate normalized latency was 0.001741 seconds per active input order. Routing mode was `local_graph` with `OSRM_ENABLED=false` and zero external routing time. Planning latency covers candidate selection, batching, matching, route solving and in-memory assignment. API, PostgreSQL and WebSocket transport are outside the timed section. The normalized measurement includes every active order considered and measures cycle compute per input order.
+Total planning time was 19.258135 seconds across ten cycles. Aggregate normalized latency was 0.003501 seconds per active input order. Routing mode was `local_graph` with `OSRM_ENABLED=false` and zero external routing time. Planning latency covers candidate selection, batching, matching, route solving and in-memory assignment. API, PostgreSQL and WebSocket transport are outside the timed section. Normalization divides the timing by all 550 active orders considered in each cycle.
 
-Docker Desktop engine 29.9.2 ran the benchmark in the Compose backend container on x86-64 WSL2 Linux kernel 6.18.58.1, with CPython 3.12.16 and glibc 2.41. The container had affinity for eight logical CPUs, no cgroup CPU or memory cap, and approximately 7.72 GiB available to Docker Desktop.
+Docker Desktop engine 29.9.2 ran the benchmark in the Compose backend container on x86-64 WSL2 Linux kernel 6.18.58.1, with CPython 3.12.16 and glibc 2.41. The host CPU was an Intel Core i5-9300HF. The container had affinity for eight logical CPUs, no cgroup CPU or memory cap, and approximately 7.72 GiB available to Docker Desktop.
