@@ -1,0 +1,32 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.local
+
+# Python caches, environments and build output
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+.coverage.*
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Node dependencies, frontend build output and test artifacts
+node_modules/
+.vite/
+coverage/
+playwright-report/
+test-results/
+
+# Local logs and operating system files
+*.log
+.DS_Store
+Thumbs.db
