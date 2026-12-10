@@ -20,7 +20,7 @@ def get_dashboard_summary(
 
 @router.get("/map/operations")
 def get_map_operations(
-    viewport: Annotated[MapViewport, Query()], session: DatabaseSession
+    viewport: Annotated[MapViewport, Query()], session: DatabaseSession, settings: AppSettings
 ) -> MapOperationsResponse:
     bounds = None
     if (
@@ -30,4 +30,4 @@ def get_map_operations(
         and viewport.east is not None
     ):
         bounds = Viewport(viewport.south, viewport.west, viewport.north, viewport.east)
-    return map_snapshot(session, bounds)
+    return map_snapshot(session, bounds, settings.geo_grid_cell_size_meters)

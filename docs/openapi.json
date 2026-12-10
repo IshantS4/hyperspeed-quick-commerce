@@ -1014,71 +1014,6 @@
         "title": "EtaStatus",
         "type": "string"
       },
-      "GeoGridCell": {
-        "additionalProperties": false,
-        "properties": {
-          "cell_id": {
-            "title": "Cell Id",
-            "type": "string"
-          },
-          "center_latitude": {
-            "maximum": 90.0,
-            "minimum": -90.0,
-            "title": "Center Latitude",
-            "type": "number"
-          },
-          "center_longitude": {
-            "maximum": 180.0,
-            "minimum": -180.0,
-            "title": "Center Longitude",
-            "type": "number"
-          },
-          "grid_x": {
-            "title": "Grid X",
-            "type": "integer"
-          },
-          "grid_y": {
-            "title": "Grid Y",
-            "type": "integer"
-          },
-          "order_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Order Ids",
-            "type": "array"
-          },
-          "rider_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Rider Ids",
-            "type": "array"
-          },
-          "store_ids": {
-            "items": {
-              "format": "uuid",
-              "type": "string"
-            },
-            "title": "Store Ids",
-            "type": "array"
-          }
-        },
-        "required": [
-          "cell_id",
-          "grid_x",
-          "grid_y",
-          "center_latitude",
-          "center_longitude",
-          "store_ids",
-          "rider_ids",
-          "order_ids"
-        ],
-        "title": "GeoGridCell",
-        "type": "object"
-      },
       "GeoGridReference": {
         "additionalProperties": false,
         "properties": {
@@ -1434,6 +1369,85 @@
         "title": "KpiSnapshot",
         "type": "object"
       },
+      "MapGeoGridCell": {
+        "additionalProperties": false,
+        "properties": {
+          "cell_id": {
+            "title": "Cell Id",
+            "type": "string"
+          },
+          "cell_size_meters": {
+            "exclusiveMinimum": 0.0,
+            "title": "Cell Size Meters",
+            "type": "integer"
+          },
+          "center_latitude": {
+            "maximum": 90.0,
+            "minimum": -90.0,
+            "title": "Center Latitude",
+            "type": "number"
+          },
+          "center_longitude": {
+            "maximum": 180.0,
+            "minimum": -180.0,
+            "title": "Center Longitude",
+            "type": "number"
+          },
+          "grid_x": {
+            "title": "Grid X",
+            "type": "integer"
+          },
+          "grid_y": {
+            "title": "Grid Y",
+            "type": "integer"
+          },
+          "northeast": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "rider_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Rider Ids",
+            "type": "array"
+          },
+          "southwest": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "store_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Store Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "cell_id",
+          "grid_x",
+          "grid_y",
+          "center_latitude",
+          "center_longitude",
+          "store_ids",
+          "rider_ids",
+          "order_ids",
+          "southwest",
+          "northeast",
+          "cell_size_meters"
+        ],
+        "title": "MapGeoGridCell",
+        "type": "object"
+      },
       "MapOperationsResponse": {
         "additionalProperties": false,
         "properties": {
@@ -1442,7 +1456,7 @@
           },
           "geo_grid_cells": {
             "items": {
-              "$ref": "#/components/schemas/GeoGridCell"
+              "$ref": "#/components/schemas/MapGeoGridCell"
             },
             "title": "Geo Grid Cells",
             "type": "array"

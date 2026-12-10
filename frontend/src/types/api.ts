@@ -681,25 +681,6 @@ export interface components {
          * @enum {string}
          */
         EtaStatus: "available" | "pending" | "unavailable";
-        /** GeoGridCell */
-        GeoGridCell: {
-            /** Cell Id */
-            cell_id: string;
-            /** Center Latitude */
-            center_latitude: number;
-            /** Center Longitude */
-            center_longitude: number;
-            /** Grid X */
-            grid_x: number;
-            /** Grid Y */
-            grid_y: number;
-            /** Order Ids */
-            order_ids: string[];
-            /** Rider Ids */
-            rider_ids: string[];
-            /** Store Ids */
-            store_ids: string[];
-        };
         /** GeoGridReference */
         GeoGridReference: {
             /** Cell Id */
@@ -797,11 +778,34 @@ export interface components {
             /** Undelivered Order Count */
             undelivered_order_count: number;
         };
+        /** MapGeoGridCell */
+        MapGeoGridCell: {
+            /** Cell Id */
+            cell_id: string;
+            /** Cell Size Meters */
+            cell_size_meters: number;
+            /** Center Latitude */
+            center_latitude: number;
+            /** Center Longitude */
+            center_longitude: number;
+            /** Grid X */
+            grid_x: number;
+            /** Grid Y */
+            grid_y: number;
+            northeast: components["schemas"]["Coordinate"];
+            /** Order Ids */
+            order_ids: string[];
+            /** Rider Ids */
+            rider_ids: string[];
+            southwest: components["schemas"]["Coordinate"];
+            /** Store Ids */
+            store_ids: string[];
+        };
         /** MapOperationsResponse */
         MapOperationsResponse: {
             data_mode: components["schemas"]["DataMode"];
             /** Geo Grid Cells */
-            geo_grid_cells: components["schemas"]["GeoGridCell"][];
+            geo_grid_cells: components["schemas"]["MapGeoGridCell"][];
             /**
              * Last Updated At
              * Format: date-time

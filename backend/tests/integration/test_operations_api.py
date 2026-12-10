@@ -170,6 +170,20 @@ def test_fleet_dashboard_and_seed_idempotence(
     assert [store["id"] for store in snapshot["stores"]] == [store_id]
     assert 0 < len(snapshot["riders"]) < 30
     assert 0 < len(snapshot["orders"]) < DEMO_ACTIVE_ORDER_COUNT
+    grid = snapshot["geo_grid_cells"]
+    for collection, id_key, location_key in (
+        ("stores", "store_ids", "location"),
+        ("riders", "rider_ids", "current_location"),
+        ("orders", "order_ids", "customer_location"),
+    ):
+        cells_by_id = {entity_id: cell for cell in grid for entity_id in cell[id_key]}
+        assert cells_by_id.keys() == {entity["id"] for entity in snapshot[collection]}
+        for entity in snapshot[collection]:
+            cell = cells_by_id[entity["id"]]
+            assert cell["cell_size_meters"] == 500
+            for axis in ("latitude", "longitude"):
+                assert cell["southwest"][axis] <= entity[location_key][axis]
+                assert entity[location_key][axis] <= cell["northeast"][axis]
 
 
 def test_persisted_route_and_rider_assignment_visibility(

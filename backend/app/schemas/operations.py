@@ -14,7 +14,7 @@ from app.domain.enums import (
     SimulationRunStatus,
     SlaState,
 )
-from app.schemas.common import ContractModel, GeoGridCell, Percent, UtcTimestamp
+from app.schemas.common import ContractModel, Coordinate, GeoGridCell, Percent, UtcTimestamp
 from app.schemas.dispatch import RoutePlan
 from app.schemas.fleet import Rider, RiderLocation, Store
 from app.schemas.orders import Order
@@ -47,12 +47,18 @@ class DashboardSummaryResponse(ContractModel):
     data_mode: DataMode
 
 
+class MapGeoGridCell(GeoGridCell):
+    southwest: Coordinate
+    northeast: Coordinate
+    cell_size_meters: PositiveInt
+
+
 class MapOperationsResponse(ContractModel):
     stores: list[Store]
     riders: list[Rider]
     orders: list[Order]
     routes: list[RoutePlan]
-    geo_grid_cells: list[GeoGridCell]
+    geo_grid_cells: list[MapGeoGridCell]
     last_updated_at: UtcTimestamp
     data_mode: DataMode
 
