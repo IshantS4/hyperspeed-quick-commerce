@@ -38,11 +38,26 @@ class DashboardSummaryResponse(ContractModel):
     busy_rider_count: NonNegativeInt
     offline_rider_count: NonNegativeInt
     open_store_count: NonNegativeInt
+    busy_store_count: NonNegativeInt
+    pending_order_count: NonNegativeInt
     average_eta_seconds: NonNegativeFloat | None
     delayed_order_count: NonNegativeInt
     sla_at_risk_order_count: NonNegativeInt
+    sla_within_order_count: NonNegativeInt
     orders_per_hour: NonNegativeFloat
     rider_utilization_percent: Percent | None
+    last_updated_at: UtcTimestamp
+    data_mode: DataMode
+
+
+class DashboardTrendPoint(ContractModel):
+    bucket_at: UtcTimestamp
+    order_count: NonNegativeInt
+    within_sla_order_count: NonNegativeInt
+
+
+class DashboardTrendResponse(ContractModel):
+    points: list[DashboardTrendPoint]
     last_updated_at: UtcTimestamp
     data_mode: DataMode
 

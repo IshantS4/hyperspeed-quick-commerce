@@ -148,6 +148,11 @@
             "title": "Busy Rider Count",
             "type": "integer"
           },
+          "busy_store_count": {
+            "minimum": 0.0,
+            "title": "Busy Store Count",
+            "type": "integer"
+          },
           "data_mode": {
             "$ref": "#/components/schemas/DataMode"
           },
@@ -176,6 +181,11 @@
             "title": "Orders Per Hour",
             "type": "number"
           },
+          "pending_order_count": {
+            "minimum": 0.0,
+            "title": "Pending Order Count",
+            "type": "integer"
+          },
           "rider_utilization_percent": {
             "anyOf": [
               {
@@ -193,6 +203,11 @@
             "minimum": 0.0,
             "title": "Sla At Risk Order Count",
             "type": "integer"
+          },
+          "sla_within_order_count": {
+            "minimum": 0.0,
+            "title": "Sla Within Order Count",
+            "type": "integer"
           }
         },
         "required": [
@@ -201,15 +216,72 @@
           "busy_rider_count",
           "offline_rider_count",
           "open_store_count",
+          "busy_store_count",
+          "pending_order_count",
           "average_eta_seconds",
           "delayed_order_count",
           "sla_at_risk_order_count",
+          "sla_within_order_count",
           "orders_per_hour",
           "rider_utilization_percent",
           "last_updated_at",
           "data_mode"
         ],
         "title": "DashboardSummaryResponse",
+        "type": "object"
+      },
+      "DashboardTrendPoint": {
+        "additionalProperties": false,
+        "properties": {
+          "bucket_at": {
+            "format": "date-time",
+            "title": "Bucket At",
+            "type": "string"
+          },
+          "order_count": {
+            "minimum": 0.0,
+            "title": "Order Count",
+            "type": "integer"
+          },
+          "within_sla_order_count": {
+            "minimum": 0.0,
+            "title": "Within Sla Order Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bucket_at",
+          "order_count",
+          "within_sla_order_count"
+        ],
+        "title": "DashboardTrendPoint",
+        "type": "object"
+      },
+      "DashboardTrendResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "$ref": "#/components/schemas/DataMode"
+          },
+          "last_updated_at": {
+            "format": "date-time",
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/DashboardTrendPoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "points",
+          "last_updated_at",
+          "data_mode"
+        ],
+        "title": "DashboardTrendResponse",
         "type": "object"
       },
       "DataMode": {
@@ -4073,6 +4145,64 @@
           }
         },
         "summary": "Get Dashboard Summary",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/v1/dashboard/trend": {
+      "get": {
+        "operationId": "get_dashboard_trend_api_v1_dashboard_trend_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "default": "24h",
+              "enum": [
+                "6h",
+                "24h",
+                "7d"
+              ],
+              "title": "Window",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardTrendResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get Dashboard Trend",
         "tags": [
           "operations"
         ]

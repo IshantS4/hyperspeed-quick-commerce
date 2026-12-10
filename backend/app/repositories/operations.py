@@ -5,7 +5,7 @@ from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, selectinload
 from sqlalchemy.sql.elements import ColumnElement
 
-from app.domain.enums import RiderStatus, SlaState, StoreStatus
+from app.domain.enums import OrderStatus, RiderStatus, SlaState, StoreStatus
 from app.domain.state_machine import ACTIVE_STATUSES
 from app.models import EtaPrediction, Order, Rider, RoutePlan, RouteStop, Store
 from app.repositories.orders import active_eta_seconds, latest_eta_id
@@ -35,6 +35,9 @@ def dashboard_counts(session: Session, now: datetime, warning_seconds: int):
     orders = session.execute(
         select(
             func.count().filter(active).label("active_order_count"),
+            func.count()
+            .filter(active, Order.assigned_rider_id.is_(None))
+            .label("pending_order_count"),
             func.avg(active_eta_seconds(now))
             .filter(active, EtaPrediction.id.is_not(None))
             .label("average_eta_seconds"),
@@ -44,6 +47,9 @@ def dashboard_counts(session: Session, now: datetime, warning_seconds: int):
             func.count()
             .filter(sla_clause(SlaState.AT_RISK, now, warning_seconds))
             .label("sla_at_risk_order_count"),
+            func.count()
+            .filter(active, sla_clause(SlaState.WITHIN_SLA, now, warning_seconds))
+            .label("sla_within_order_count"),
             func.count()
             .filter(Order.placed_at.between(now - timedelta(hours=1), now))
             .label("orders_per_hour"),
@@ -66,10 +72,31 @@ def dashboard_counts(session: Session, now: datetime, warning_seconds: int):
     stores = session.execute(
         select(
             func.count().filter(Store.status == StoreStatus.OPEN).label("open_store_count"),
+            func.count().filter(Store.status == StoreStatus.BUSY).label("busy_store_count"),
             func.bool_or(Store.is_simulated).label("is_simulated"),
         )
     ).one()
     return orders, riders, stores
+
+
+def dashboard_trend(session: Session, start: datetime, end: datetime, unit: str):
+    bucket = func.date_trunc(unit, Order.placed_at, "UTC")
+    return session.execute(
+        select(
+            bucket.label("bucket_at"),
+            func.count().label("order_count"),
+            func.count()
+            .filter(
+                Order.status == OrderStatus.DELIVERED,
+                Order.delivered_at <= Order.sla_deadline_at,
+            )
+            .label("within_sla_order_count"),
+            func.bool_or(Order.is_simulated).label("is_simulated"),
+        )
+        .where(Order.placed_at.between(start, end))
+        .group_by(bucket)
+        .order_by(bucket)
+    ).all()
 
 
 def map_stores(session: Session, viewport: Viewport | None) -> list[Store]:

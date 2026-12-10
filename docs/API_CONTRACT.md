@@ -42,6 +42,7 @@ Keep internal diagnostics and sensitive values out of API errors.
 |---|---|---|
 | `GET` | `/api/v1/health` | Health/readiness and degraded dependency state |
 | `GET` | `/api/v1/dashboard/summary` | Dashboard KPI and entity counts |
+| `GET` | `/api/v1/dashboard/trend` | Order placement and on-time completion counts by bucket |
 | `GET` | `/api/v1/orders` | Paginated/filterable orders |
 | `POST` | `/api/v1/orders` | Create order and return initial ETA when possible |
 | `GET` | `/api/v1/orders/{order_id}` | Order detail and lifecycle |
@@ -61,6 +62,10 @@ Keep internal diagnostics and sensitive values out of API errors.
 | `GET` | `/api/v1/analytics/comparison` | Compare baseline and optimized run IDs |
 
 Collection endpoints use the pagination envelope. Orders support filtering by status, zone, SLA state, and simulated/live state. Map operations support viewport filtering. The comparison endpoint takes a baseline run ID and an optimized run ID.
+
+Dashboard summary includes `busy_store_count`, `pending_order_count` (active orders without an assigned rider), and `sla_within_order_count` (active orders within SLA). The active SLA breakdown also uses `sla_at_risk_order_count` and `delayed_order_count`.
+
+Dashboard trend accepts `window=6h|24h|7d` (default `24h`) and returns `points`, `last_updated_at`, and `data_mode`. Buckets start on UTC hour boundaries for hourly ranges and UTC day boundaries for `7d`. Each point contains `bucket_at`, `order_count` for orders placed in that bucket, and `within_sla_order_count` for the subset delivered by their SLA deadline. The current bucket is partial. Empty buckets contain zero counts. A range containing simulated orders is labeled `simulation`.
 
 ### Order creation example
 
@@ -477,9 +482,12 @@ Use `decision_reasons` to explain the structured score components.
   "busy_rider_count": 24,
   "offline_rider_count": 0,
   "open_store_count": 3,
+  "busy_store_count": 0,
+  "pending_order_count": 8,
   "average_eta_seconds": 516,
   "delayed_order_count": 2,
   "sla_at_risk_order_count": 4,
+  "sla_within_order_count": 36,
   "orders_per_hour": 120,
   "rider_utilization_percent": 78.5,
   "last_updated_at": "2026-12-06T08:30:00Z",

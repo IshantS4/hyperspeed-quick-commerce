@@ -49,8 +49,9 @@ def test_contract_export_matches_runtime(client: TestClient) -> None:
     response = client.get("/openapi.json")
     assert response.status_code == 200
     assert response.json() == json.loads(EXPORTED_SPEC.read_text(encoding="utf-8"))
-    assert len(response.json()["paths"]) == 17
-    assert sum(len(operations) for operations in response.json()["paths"].values()) == 19
+    assert len(response.json()["paths"]) == 18
+    assert sum(len(operations) for operations in response.json()["paths"].values()) == 20
+    assert "get" in response.json()["paths"][f"{PREFIX}/dashboard/trend"]
     assert client.get("/docs").status_code == 200
     document = response.json()
     socket = document["x-websocket"][f"{PREFIX}/ws/operations"]

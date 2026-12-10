@@ -3,7 +3,7 @@ import { apiClient } from './client';
 import { startOperationsSocket, type ConnectionState } from './wsClient';
 import type { components } from '../types/api';
 
-type Topic = 'map' | 'orders' | 'stores' | 'riders' | 'summary';
+type Topic = 'map' | 'orders' | 'stores' | 'riders' | 'summary' | 'simulation';
 type Summary = components['schemas']['DashboardSummaryResponse'];
 type FeedStatus = {
   connection: ConnectionState;
@@ -24,6 +24,7 @@ const listeners: Record<Topic, Set<() => void>> = {
   stores: new Set(),
   riders: new Set(),
   summary: new Set(),
+  simulation: new Set(),
 };
 
 function subscribeStatus(listener: () => void) {
@@ -120,6 +121,7 @@ export function startFeed() {
         invalidate('map', 'orders', 'stores', 'riders', 'summary');
     },
     onEvent({ event }) {
+      if (event.startsWith('simulation.')) schedule('simulation');
       if (event === 'rider.location_updated') {
         schedule('map', 'riders');
       } else if (event.startsWith('rider.')) {
@@ -148,10 +150,12 @@ export function startFeed() {
 export function useSnapshot<T>(
   topic: Topic,
   load: (signal: AbortSignal) => Promise<T | undefined>,
+  pollMilliseconds?: number,
 ) {
   const [snapshot, setSnapshot] = useState<{
     load: typeof load;
     data?: T;
+    previousData?: T;
     error?: string;
   }>();
   const current = snapshot?.load === load ? snapshot : undefined;
@@ -171,7 +175,12 @@ export function useSnapshot<T>(
         const result = await load(
           AbortSignal.any([session.signal, AbortSignal.timeout(10_000)]),
         );
-        if (!session.signal.aborted) setSnapshot({ load, data: result });
+        if (!session.signal.aborted)
+          setSnapshot((previous) => ({
+            load,
+            data: result,
+            previousData: previous?.load === load ? previous.data : undefined,
+          }));
       } catch (error) {
         if (!session.signal.aborted)
           setSnapshot((previous) => ({
@@ -189,11 +198,16 @@ export function useSnapshot<T>(
     };
     listeners[topic].add(listener);
     listener();
+    const poll =
+      pollMilliseconds === undefined
+        ? undefined
+        : setInterval(listener, pollMilliseconds);
     return () => {
       session.abort();
+      clearInterval(poll);
       listeners[topic].delete(listener);
     };
-  }, [topic, load]);
+  }, [topic, load, pollMilliseconds]);
 
   return current;
 }

@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 
 import pytest
@@ -124,7 +124,37 @@ def test_sla_states_and_dashboard_take_effect_from_persisted_data(
     summary = client.get(f"{PREFIX}/dashboard/summary").json()
     assert summary["delayed_order_count"] == 1
     assert summary["sla_at_risk_order_count"] == 1
+    assert summary["sla_within_order_count"] == 1
+    assert summary["pending_order_count"] == 3
     assert summary["average_eta_seconds"] == pytest.approx(1800, abs=15)
+
+
+def test_dashboard_trend_counts_on_time_deliveries_in_the_placement_bucket(
+    client: TestClient, db_engine: Engine
+) -> None:
+    assert client.get(f"{PREFIX}/dashboard/trend", params={"window": "invalid"}).status_code == 422
+    now = utc_now()
+    placement = now.replace(minute=0, second=0, microsecond=0) - timedelta(hours=2)
+    for minutes_to_delivery in (10, 30):
+        created = client.post(f"{PREFIX}/orders", json=PAYLOAD).json()["order"]
+        with Session(db_engine) as session, session.begin():
+            order = session.get(Order, UUID(created["id"]))
+            assert order is not None
+            order.placed_at = placement
+            order.sla_deadline_at = placement + timedelta(minutes=20)
+            order.delivered_at = placement + timedelta(minutes=minutes_to_delivery)
+            order.status = OrderStatus.DELIVERED
+
+    response = client.get(f"{PREFIX}/dashboard/trend", params={"window": "6h"})
+    assert response.status_code == 200
+    trend = response.json()
+    assert trend["data_mode"] == "simulation"
+    assert len(trend["points"]) == 6
+    order_buckets = [point for point in trend["points"] if point["order_count"]]
+    assert len(order_buckets) == 1
+    assert datetime.fromisoformat(order_buckets[0]["bucket_at"]) == placement
+    assert order_buckets[0]["order_count"] == 2
+    assert order_buckets[0]["within_sla_order_count"] == 1
 
 
 def test_fleet_dashboard_and_seed_idempotence(

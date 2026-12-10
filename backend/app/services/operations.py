@@ -1,3 +1,6 @@
+from datetime import timedelta
+from typing import Literal
+
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -12,7 +15,13 @@ from app.repositories.operations import Viewport
 from app.schemas.common import Coordinate
 from app.schemas.dispatch import RoutePlan
 from app.schemas.fleet import Rider, Store
-from app.schemas.operations import DashboardSummaryResponse, MapGeoGridCell, MapOperationsResponse
+from app.schemas.operations import (
+    DashboardSummaryResponse,
+    DashboardTrendPoint,
+    DashboardTrendResponse,
+    MapGeoGridCell,
+    MapOperationsResponse,
+)
 from app.schemas.orders import Order as OrderResponse
 from app.services.orders import order_response
 
@@ -31,9 +40,12 @@ def dashboard_summary(session: Session, settings: Settings) -> DashboardSummaryR
         busy_rider_count=rider_counts.busy_rider_count,
         offline_rider_count=rider_counts.offline_rider_count,
         open_store_count=store_counts.open_store_count,
+        busy_store_count=store_counts.busy_store_count,
+        pending_order_count=order_counts.pending_order_count,
         average_eta_seconds=order_counts.average_eta_seconds,
         delayed_order_count=order_counts.delayed_order_count,
         sla_at_risk_order_count=order_counts.sla_at_risk_order_count,
+        sla_within_order_count=order_counts.sla_within_order_count,
         orders_per_hour=order_counts.orders_per_hour,
         rider_utilization_percent=(
             100 * rider_counts.busy_rider_count / rider_counts.online_rider_count
@@ -42,6 +54,35 @@ def dashboard_summary(session: Session, settings: Settings) -> DashboardSummaryR
         ),
         last_updated_at=now,
         data_mode=DataMode.SIMULATION if simulated else DataMode.LIVE,
+    )
+
+
+def dashboard_trend(session: Session, window: Literal["6h", "24h", "7d"]) -> DashboardTrendResponse:
+    now = utc_now()
+    bucket_end = now.replace(minute=0, second=0, microsecond=0)
+    if window == "7d":
+        bucket_end = bucket_end.replace(hour=0)
+        unit, step, count = "day", timedelta(days=1), 7
+    else:
+        unit, step, count = "hour", timedelta(hours=1), 6 if window == "6h" else 24
+    start = bucket_end - (count - 1) * step
+    rows = operations.dashboard_trend(session, start, now, unit)
+    totals = {row.bucket_at: (row.order_count, row.within_sla_order_count) for row in rows}
+    points = []
+    for index in range(count):
+        bucket_at = start + index * step
+        order_count, within_sla_order_count = totals.get(bucket_at, (0, 0))
+        points.append(
+            DashboardTrendPoint(
+                bucket_at=bucket_at,
+                order_count=order_count,
+                within_sla_order_count=within_sla_order_count,
+            )
+        )
+    return DashboardTrendResponse(
+        points=points,
+        last_updated_at=now,
+        data_mode=DataMode.SIMULATION if any(row.is_simulated for row in rows) else DataMode.LIVE,
     )
 
 

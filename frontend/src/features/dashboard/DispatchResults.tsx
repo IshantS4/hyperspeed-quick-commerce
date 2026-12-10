@@ -1,0 +1,123 @@
+import { Status, timestamp } from '../../app/ui';
+import type { components } from '../../types/api';
+
+type Plan = components['schemas']['DispatchPlan'];
+const seconds = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
+
+function Reasons({
+  reasons,
+}: {
+  reasons: components['schemas']['DecisionReason'][];
+}) {
+  return (
+    <ul className="dispatch-reasons">
+      {reasons.map(({ code, message, value }, index) => (
+        <li key={`${code}-${index}`}>
+          {message}
+          {value != null && (
+            <>
+              {' '}
+              <span className="mono">
+                {seconds.format(value)}
+                {code === 'BATCH_SAVINGS' && ' s'}
+              </span>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function DispatchResults({
+  plan,
+  pending,
+  error,
+}: {
+  plan?: Plan;
+  pending: boolean;
+  error: string;
+}) {
+  const rows = plan?.assignments ?? [];
+  const unassigned = plan?.unassigned_orders ?? [];
+  return (
+    <section className="panel" aria-label="Dispatch results">
+      <div className="panel-header">
+        <h2>Dispatch results</h2>
+        {plan && (
+          <div className="chart-meta">
+            <Status value={plan.is_simulated ? 'simulation' : 'live'} />
+            <time className="mono" dateTime={plan.created_at}>
+              {timestamp(plan.created_at)}
+            </time>
+          </div>
+        )}
+      </div>
+      {pending && (
+        <p className="notice" role="status">
+          Running dispatch optimization…
+        </p>
+      )}
+      {error && (
+        <p className="notice error" role="alert">
+          {error}
+        </p>
+      )}
+      {!pending && !error && !plan && (
+        <p className="notice">Run dispatch optimization to inspect a plan.</p>
+      )}
+      {plan && rows.length === 0 && unassigned.length === 0 && (
+        <p className="notice">No eligible orders were found for this plan.</p>
+      )}
+      {!!(rows.length || unassigned.length) && (
+        <div className="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Order IDs</th>
+                <th>Assignment</th>
+                <th>Decision reasons</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.route_plan_id}>
+                  <td className="mono">
+                    {row.order_ids.map((id) => (
+                      <div key={id}>{id}</div>
+                    ))}
+                  </td>
+                  <td>
+                    <details>
+                      <summary>
+                        {row.batch_id ? 'Batch' : 'Single order'}
+                      </summary>
+                      <div>
+                        Store <span className="mono">{row.store_id}</span>
+                      </div>
+                      <div>
+                        Rider <span className="mono">{row.rider_id}</span>
+                      </div>
+                    </details>
+                  </td>
+                  <td>
+                    <Reasons reasons={row.decision_reasons} />
+                  </td>
+                </tr>
+              ))}
+              {unassigned.map((row) => (
+                <tr key={row.order_id}>
+                  <td className="mono">{row.order_id}</td>
+                  <td>Unassigned</td>
+                  <td>
+                    <Reasons reasons={row.decision_reasons} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

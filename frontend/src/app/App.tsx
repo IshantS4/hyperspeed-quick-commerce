@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
-  Activity,
   ChartNoAxesCombined,
   FlaskConical,
   LayoutDashboard,
@@ -23,13 +22,10 @@ import {
   useSearchParams,
 } from 'react-router-dom';
 import { API_BASE_URL } from '../api/client';
-import {
-  loadSummary,
-  startFeed,
-  useFeedStatus,
-  useSnapshot,
-} from '../api/operationsFeed';
-import { ApiHealth } from '../features/dashboard/ApiHealth';
+import { startFeed, useFeedStatus } from '../api/operationsFeed';
+import { Overview } from '../features/dashboard/Overview';
+import { Simulation } from '../features/simulation/Simulation';
+import { Analytics } from '../features/analytics/Analytics';
 import { LiveMap } from '../features/live-map/LiveMap';
 import { Orders } from '../features/orders/Orders';
 import { Riders } from '../features/riders/Riders';
@@ -80,51 +76,6 @@ function FeedBadge() {
   );
 }
 
-function Overview() {
-  const snapshot = useSnapshot('summary', loadSummary);
-  const data = snapshot?.data;
-  const metrics = [
-    { title: 'Active orders', value: data?.active_order_count, Icon: Package },
-    {
-      title: 'Available riders',
-      value: data?.available_rider_count,
-      Icon: Bike,
-      tone: 'cyan',
-    },
-    {
-      title: 'Open stores',
-      value: data?.open_store_count,
-      Icon: Store,
-      tone: 'gold',
-    },
-    {
-      title: 'SLA at risk',
-      value: data?.sla_at_risk_order_count,
-      Icon: Activity,
-      tone: 'violet',
-    },
-  ];
-  return (
-    <div className="stack">
-      <div className="metrics">
-        {metrics.map(({ title, value, Icon, tone }) => (
-          <section key={title} className="panel metric" data-tone={tone}>
-            <h2>{title}</h2>
-            <Icon size={17} />
-            <strong className="mono">{value ?? '—'}</strong>
-          </section>
-        ))}
-      </div>
-      {snapshot?.error && (
-        <p className="notice error" role="alert">
-          {snapshot.error}
-        </p>
-      )}
-      <ApiHealth description={screens[0].description} />
-    </div>
-  );
-}
-
 function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
   const { entityId } = useParams();
   const [query] = useSearchParams();
@@ -140,17 +91,10 @@ function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
       return <Stores storeId={entityId} />;
     case '/riders':
       return <Riders riderId={entityId} />;
-    default:
-      return (
-        <section className="panel">
-          <div className="panel-header">
-            <h2>Awaiting data</h2>
-          </div>
-          <p className="notice">
-            {screens.find((screen) => screen.path === path)?.description}
-          </p>
-        </section>
-      );
+    case '/simulation':
+      return <Simulation />;
+    case '/analytics':
+      return <Analytics />;
   }
 }
 
@@ -263,9 +207,11 @@ export function App() {
                     }
                     element={
                       <>
-                        <header className="screen-heading">
-                          <h1>{title}</h1>
-                        </header>
+                        {path !== '/' && (
+                          <header className="screen-heading">
+                            <h1>{title}</h1>
+                          </header>
+                        )}
                         <SelectedScreen path={path} />
                       </>
                     }

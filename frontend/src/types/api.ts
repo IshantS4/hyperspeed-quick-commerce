@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/dashboard/trend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Dashboard Trend */
+        get: operations["get_dashboard_trend_api_v1_dashboard_trend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dispatch/optimize": {
         parameters: {
             query?: never;
@@ -355,6 +372,8 @@ export interface components {
             average_eta_seconds: number | null;
             /** Busy Rider Count */
             busy_rider_count: number;
+            /** Busy Store Count */
+            busy_store_count: number;
             data_mode: components["schemas"]["DataMode"];
             /** Delayed Order Count */
             delayed_order_count: number;
@@ -369,10 +388,37 @@ export interface components {
             open_store_count: number;
             /** Orders Per Hour */
             orders_per_hour: number;
+            /** Pending Order Count */
+            pending_order_count: number;
             /** Rider Utilization Percent */
             rider_utilization_percent: number | null;
             /** Sla At Risk Order Count */
             sla_at_risk_order_count: number;
+            /** Sla Within Order Count */
+            sla_within_order_count: number;
+        };
+        /** DashboardTrendPoint */
+        DashboardTrendPoint: {
+            /**
+             * Bucket At
+             * Format: date-time
+             */
+            bucket_at: string;
+            /** Order Count */
+            order_count: number;
+            /** Within Sla Order Count */
+            within_sla_order_count: number;
+        };
+        /** DashboardTrendResponse */
+        DashboardTrendResponse: {
+            data_mode: components["schemas"]["DataMode"];
+            /**
+             * Last Updated At
+             * Format: date-time
+             */
+            last_updated_at: string;
+            /** Points */
+            points: components["schemas"]["DashboardTrendPoint"][];
         };
         /**
          * DataMode
@@ -1772,6 +1818,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardSummaryResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_dashboard_trend_api_v1_dashboard_trend_get: {
+        parameters: {
+            query?: {
+                window?: "6h" | "24h" | "7d";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardTrendResponse"];
                 };
             };
             /** @description Invalid request */
