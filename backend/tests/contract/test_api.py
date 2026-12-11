@@ -49,11 +49,13 @@ def test_contract_export_matches_runtime(client: TestClient) -> None:
     response = client.get("/openapi.json")
     assert response.status_code == 200
     assert response.json() == json.loads(EXPORTED_SPEC.read_text(encoding="utf-8"))
-    assert len(response.json()["paths"]) == 18
-    assert sum(len(operations) for operations in response.json()["paths"].values()) == 20
     assert "get" in response.json()["paths"][f"{PREFIX}/dashboard/trend"]
     assert client.get("/docs").status_code == 200
     document = response.json()
+    assert "get" in document["paths"][f"{PREFIX}/simulations/{{run_id}}/operations"]
+    assert "service_areas" in document["components"]["schemas"][
+        "SimulationOperationsResponse"
+    ]["properties"]
     socket = document["x-websocket"][f"{PREFIX}/ws/operations"]
     assert set(socket["event_data"]) == OPERATION_EVENTS
     assert set(document["components"]["schemas"]["OperationEvent"]["enum"]) == OPERATION_EVENTS

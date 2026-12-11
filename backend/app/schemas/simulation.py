@@ -17,9 +17,16 @@ from app.domain.enums import (
     RoutingMode,
     SimulationRunStatus,
 )
-from app.schemas.common import ContractModel, Coordinate, DecisionReason, Percent, UtcTimestamp
+from app.schemas.common import (
+    ContractModel,
+    Coordinate,
+    DecisionReason,
+    PaginationEnvelope,
+    Percent,
+    UtcTimestamp,
+)
 from app.schemas.dispatch import RoutePlan
-from app.schemas.orders import EtaPrediction
+from app.schemas.orders import EtaPrediction, Order
 
 MAX_RAIN_MULTIPLIER = 3.0
 
@@ -106,7 +113,7 @@ class SimulationCreateRequest(ContractModel):
     include_store_stock_out: bool = True
     demand_profile: list[DemandWindow] | None = Field(default=None, max_length=24)
     scheduled_disruptions: list[ScheduledDisruption] | None = Field(default=None, max_length=32)
-    simulation_seconds_per_wall_second: Annotated[float, Field(ge=60, le=86_400)] | None = None
+    simulation_seconds_per_wall_second: Annotated[float, Field(ge=1, le=86_400)] | None = None
 
 
 class OptimizationConfigSnapshot(ContractModel):
@@ -174,7 +181,7 @@ class SimulationScenario(ContractModel):
     disruptions: list[ScheduledDisruption]
     baseline_policy: BaselinePolicy
     optimization_config: OptimizationConfigSnapshot
-    simulation_seconds_per_wall_second: Annotated[float, Field(ge=60)] | None
+    simulation_seconds_per_wall_second: Annotated[float, Field(ge=1)] | None
     stores: list[SimulationStore]
     riders: list[SimulationRider]
 
@@ -225,6 +232,24 @@ class SimulationDispatch(ContractModel):
     decision_reasons: list[DecisionReason]
 
 
+class SimulationLiveMetrics(ContractModel):
+    active_order_count: NonNegativeInt
+    pending_order_count: NonNegativeInt
+    busy_rider_count: NonNegativeInt
+    available_rider_count: NonNegativeInt
+    on_break_rider_count: NonNegativeInt
+    offline_rider_count: NonNegativeInt
+    rider_utilization_percent: Percent | None
+    delivered_order_count: NonNegativeInt
+    delayed_order_count: NonNegativeInt
+    average_delivery_time_seconds: NonNegativeFloat | None
+    on_time_delivery_percent: Percent | None
+
+
+class SimulationOrdersResponse(PaginationEnvelope[Order]):
+    simulation_time: UtcTimestamp
+
+
 class SimulationRun(ContractModel):
     id: UUID
     scenario: SimulationScenario | None
@@ -237,6 +262,7 @@ class SimulationRun(ContractModel):
     ended_at: UtcTimestamp | None
     progress_percent: Percent
     kpi_summary: KpiSnapshot | None
+    live_metrics: SimulationLiveMetrics | None = None
     elapsed_seconds: NonNegativeInt = 0
     disruptions: list[DisruptionEvent] = Field(default_factory=list)
     dispatch_sample: SimulationDispatch | None = None

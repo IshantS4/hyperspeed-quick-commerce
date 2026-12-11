@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, SlidersHorizontal } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { ApiRequestError, apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
 import {
   DataState,
@@ -36,17 +36,20 @@ const SLA_STATES = [
   'breached',
 ] as const satisfies readonly components['schemas']['SlaState'][];
 const PAGE_SIZE = 25;
+type OrderSource = 'auto' | 'all' | 'live' | 'simulation';
+type OrderResult = OrderPage & { runId?: string; simulationTime?: string };
 
-function Countdown({ order }: { order: Order }) {
+function Countdown({ order, simulationTime }: { order: Order; simulationTime?: string }) {
   const [now, setNow] = useState(Date.now);
   const active = order.status !== 'delivered' && order.status !== 'cancelled';
   useEffect(() => {
-    if (!active) return;
+    if (!active || simulationTime) return;
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [active]);
+  }, [active, simulationTime]);
   if (!active) return '—';
-  const seconds = Math.ceil((Date.parse(order.sla_deadline_at) - now) / 1000);
+  const reference = simulationTime ? Date.parse(simulationTime) : now;
+  const seconds = Math.ceil((Date.parse(order.sla_deadline_at) - reference) / 1000);
   const remaining = Math.abs(seconds);
   const duration = `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, '0')}`;
   return (
@@ -70,7 +73,16 @@ function EntityLink({ path, id }: { path: string; id: string | null }) {
   );
 }
 
-export function OrdersTable({ orders }: { orders: Order[] }) {
+export function OrdersTable({
+  orders,
+  runId,
+  simulationTime,
+}: {
+  orders: Order[];
+  runId?: string;
+  simulationTime?: string;
+}) {
+  const runQuery = runId ? `&run_id=${runId}` : '';
   return (
     <div className="table-scroll">
       <table aria-label="Orders">
@@ -100,7 +112,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
               <td>
                 <Link
                   className="entity-link mono"
-                  to={`/orders?order_id=${order.id}`}
+                  to={`/orders?order_id=${order.id}${runQuery}`}
                 >
                   {order.order_code}
                 </Link>
@@ -116,20 +128,28 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
                 <Status value={order.is_simulated ? 'simulation' : 'live'} />
               </td>
               <td>
-                <EntityLink
-                  path={`/stores/${order.assigned_store_id}`}
-                  id={order.assigned_store_id}
-                />
+                {runId ? (
+                  <span className="mono">{order.assigned_store_id?.slice(0, 8) ?? '\u2014'}</span>
+                ) : (
+                  <EntityLink
+                    path={`/stores/${order.assigned_store_id}`}
+                    id={order.assigned_store_id}
+                  />
+                )}
+              </td>
+              <td>
+                {runId ? (
+                  <span className="mono">{order.assigned_rider_id?.slice(0, 8) ?? '\u2014'}</span>
+                ) : (
+                  <EntityLink
+                    path={`/riders/${order.assigned_rider_id}`}
+                    id={order.assigned_rider_id}
+                  />
+                )}
               </td>
               <td>
                 <EntityLink
-                  path={`/riders/${order.assigned_rider_id}`}
-                  id={order.assigned_rider_id}
-                />
-              </td>
-              <td>
-                <EntityLink
-                  path={`/live-map?order_id=${order.id}`}
+                  path={`/live-map?order_id=${order.id}${runQuery}`}
                   id={order.batch_id}
                 />
               </td>
@@ -143,7 +163,7 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
                 )}
               </td>
               <td>
-                <Countdown order={order} />
+                <Countdown order={order} simulationTime={simulationTime} />
               </td>
             </tr>
           ))}
@@ -153,14 +173,59 @@ export function OrdersTable({ orders }: { orders: Order[] }) {
   );
 }
 
-export function Orders({ orderId }: { orderId: string | null }) {
+export function Orders({
+  orderId,
+  runId: linkedRunId = null,
+}: {
+  orderId: string | null;
+  runId?: string | null;
+}) {
+  const [source, setSource] = useState<OrderSource>('auto');
   const [filters, setFilters] = useState<Query>({ page: 1 });
   const [zoneInput, setZoneInput] = useState('');
   const [placing, setPlacing] = useState(false);
   const [formMounted, setFormMounted] = useState(false);
 
+  const discoverRun = !linkedRunId && !orderId && (source === 'auto' || source === 'simulation');
+  const loadRun = useCallback(async (signal: AbortSignal) => {
+    if (!discoverRun) return;
+    const { data } = await apiClient.GET('/api/v1/simulations', {
+      params: { query: { page_size: 20 } },
+      signal,
+    });
+    return data?.items.find((run) => run.status === 'running') ??
+      data?.items.find((run) => run.status === 'queued') ??
+      data?.items.find((run) => run.status === 'completed' || run.status === 'cancelled');
+  }, [discoverRun]);
+  const runSnapshot = useSnapshot('simulation', loadRun, discoverRun ? 3_000 : undefined);
+  const discoveredRun = runSnapshot?.data;
+  const runId = orderId || source === 'auto' || source === 'simulation'
+    ? linkedRunId ?? discoveredRun?.id
+    : undefined;
+  const runStatus = discoveredRun?.status;
+  const selectedSource = source === 'auto' ? (runId ? 'simulation' : 'all') : source;
+
   const load = useCallback(
-    async (signal: AbortSignal): Promise<OrderPage | undefined> => {
+    async (signal: AbortSignal): Promise<OrderResult | undefined> => {
+      if (runId) {
+        try {
+          const { data } = await apiClient.GET('/api/v1/simulations/{run_id}/orders', {
+            params: {
+              path: { run_id: runId },
+              query: { ...filters, page_size: orderId ? 1 : PAGE_SIZE, order_id: orderId ?? undefined },
+            },
+            signal,
+          });
+          if (data) return { ...data, runId, simulationTime: data.simulation_time };
+        } catch (error) {
+          if (!(error instanceof ApiRequestError) || error.status !== 404 || linkedRunId) {
+            throw error;
+          }
+          if (runStatus === 'queued' || runStatus === 'running') {
+            return { runId, items: [], total: 0, page: 1, page_size: PAGE_SIZE };
+          }
+        }
+      }
       if (orderId) {
         const { data } = await apiClient.GET('/api/v1/orders/{order_id}', {
           signal,
@@ -171,39 +236,49 @@ export function Orders({ orderId }: { orderId: string | null }) {
       return (
         await apiClient.GET('/api/v1/orders', {
           signal,
-          params: { query: { ...filters, page_size: PAGE_SIZE } },
+          params: {
+            query: {
+              ...filters,
+              page_size: PAGE_SIZE,
+              is_simulated: selectedSource === 'all' ? undefined : selectedSource === 'simulation',
+            },
+          },
         })
       ).data;
     },
-    [filters, orderId],
+    [filters, linkedRunId, orderId, runId, runStatus, selectedSource],
   );
 
-  const snapshot = useSnapshot('orders', load);
+  const snapshot = useSnapshot(runId ? 'simulation' : 'orders', load, runId ? 1_000 : undefined);
+  const results = snapshot?.data ?? snapshot?.previousData;
   const update = (query: Query) =>
     setFilters((current) => ({ ...current, ...query, page: 1 }));
   return (
     <>
       <div className="toolbar">
         {orderId ? (
-          <Link className="button" to="/orders">
+          <Link className="button" to={linkedRunId ? `/orders?run_id=${linkedRunId}` : "/orders"}>
             All orders
           </Link>
         ) : (
           <div className="segments" aria-label="Order source">
-            {(['All orders', 'Live', 'Simulation'] as const).map(
-              (mode, index) => {
-                const value = index === 0 ? undefined : index === 2;
-                return (
-                  <button
-                    key={mode}
-                    aria-pressed={filters.is_simulated === value}
-                    onClick={() => update({ is_simulated: value })}
-                  >
-                    {mode}
-                  </button>
-                );
-              },
-            )}
+            {([
+              ['all', 'All orders'],
+              ['live', 'Live'],
+              ['simulation', 'Simulation'],
+            ] as const).map(([value, label]) => (
+              <button
+                key={value}
+                aria-pressed={selectedSource === value}
+                onClick={() => {
+                  setSource(value);
+                  update({});
+                }}
+              >
+                {label}
+              </button>
+            ))}
+
           </div>
         )}
         <button
@@ -291,34 +366,38 @@ export function Orders({ orderId }: { orderId: string | null }) {
             <span className="screen-section-kicker">
               {orderId ? 'ORDER DETAIL' : 'FULFILLMENT QUEUE'}
             </span>
-            <h2>{orderId ? 'Selected order' : 'Order activity'}</h2>
+            <h2>{orderId ? 'Selected order' : results?.runId ? 'Simulation orders' : 'Order activity'}</h2>
             <p>
-              {snapshot?.data
-                ? `${snapshot.data.total} ${snapshot.data.total === 1 ? 'order' : 'orders'} in the current result`
+              {results
+                ? `${results.total} ${results.total === 1 ? 'order' : 'orders'} in the current result`
                 : 'Review order status, SLA commitments, and delivery assignments.'}
             </p>
           </div>
-          {snapshot?.data && (
+          {results && (
             <span className="screen-count-chip">
-              <strong>{snapshot.data.total}</strong>
-              <span>{snapshot.data.total === 1 ? 'order' : 'orders'}</span>
+              <strong>{results.total}</strong>
+              <span>{results.total === 1 ? 'order' : 'orders'}</span>
             </span>
           )}
         </div>
-        <OrdersTable orders={snapshot?.data?.items ?? []} />
+        <OrdersTable
+          orders={results?.items ?? []}
+          runId={results?.runId}
+          simulationTime={results?.simulationTime}
+        />
         {!snapshot && (
           <p className="notice" role="status">
             Loading orders…
           </p>
         )}
-        {snapshot?.data?.items.length === 0 && (
+        {results?.items.length === 0 && (
           <p className="notice">No matching orders.</p>
         )}
-        {!orderId && snapshot?.data && (
+        {!orderId && results && (
           <Pager
-            page={snapshot.data.page}
-            size={snapshot.data.page_size}
-            total={snapshot.data.total}
+            page={results.page}
+            size={results.page_size}
+            total={results.total}
             change={(page) => setFilters((current) => ({ ...current, page }))}
           />
         )}

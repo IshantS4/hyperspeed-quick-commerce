@@ -28,6 +28,8 @@ class Trip:
     multiplier: float = 1
     generation: int = 0
     distance_since_delivery: float = 0
+    leg_origin: Coordinate | None = None
+    leg_duration_seconds: float = 0
 
     @property
     def stop(self) -> TripStop:
@@ -41,7 +43,9 @@ class Trip:
         self.moving = True
         self.last_update = now
         leg = routing.dry_route(self.location, self.stop.location)
+        self.leg_origin = self.location
         self.remaining_seconds = leg.duration_seconds
+        self.leg_duration_seconds = leg.duration_seconds
         self.remaining_meters = leg.distance_meters
         self.multiplier = routing.multiplier(self.location, self.stop.location)
 
@@ -57,6 +61,13 @@ class Trip:
         self.last_update = now
         self.distance_since_delivery += distance
         return distance
+
+    def leg_progress_at(self, now: float) -> float:
+        if not self.moving or self.leg_duration_seconds <= 0:
+            return 1.0
+        elapsed = max(0.0, now - self.last_update) / self.multiplier
+        remaining = max(0.0, self.remaining_seconds - elapsed)
+        return min(1.0, 1.0 - remaining / self.leg_duration_seconds)
 
     def remaining_distance_at(self, now: float) -> float:
         if not self.remaining_seconds:

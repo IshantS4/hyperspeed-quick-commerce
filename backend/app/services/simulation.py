@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.domain.enums import DispatchMode, OperationEvent, SimulationRunStatus
 from app.metrics.kpi import DeliveredOutcome, matched_delivery_comparison, percentage_deltas
 from app.models import simulation as models
+from app.models.base import utc_now
 from app.realtime.events import operation, queue_operation_events
 from app.schemas import simulation as schemas
 from app.schemas.common import PaginationEnvelope
@@ -161,6 +162,26 @@ def list_runs(
 
 def get_run(session: Session, run_id: UUID) -> schemas.SimulationRun:
     run = read_run(session, run_id)
+    return run_response(
+        run, latest_metrics(session, [run_id]).get(run_id), disruption_history(session, run_id)
+    )
+
+
+def stop_run(session: Session, run_id: UUID) -> schemas.SimulationRun:
+    run = read_run(session, run_id, lock=True)
+    if run.status not in (
+        SimulationRunStatus.QUEUED, SimulationRunStatus.RUNNING, SimulationRunStatus.CANCELLED
+    ):
+        raise SimulationConflict("Only a queued or running simulation can be stopped")
+    if run.status != SimulationRunStatus.CANCELLED:
+        run.status = SimulationRunStatus.CANCELLED
+        now = utc_now()
+        run.ended_at = max(now, run.started_at or now)
+        queue_operation_events(
+            session,
+            [operation(OperationEvent.SIMULATION_COMPLETED, run_id=run_id, status=run.status)],
+        )
+        session.flush()
     return run_response(
         run, latest_metrics(session, [run_id]).get(run_id), disruption_history(session, run_id)
     )

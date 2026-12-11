@@ -65,6 +65,7 @@ class RoutePlan(ContractModel):
     total_duration_seconds: NonNegativeFloat
     solver_status: SolverStatus
     created_at: UtcTimestamp
+    route_geometry: list[Coordinate] | None = None
 
 
 class OrderBatch(ContractModel):

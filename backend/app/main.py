@@ -64,7 +64,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             stream = OperationsStream(factory, settings)
             app.state.operations_stream = stream
             async with stream.running():
-                worker = SimulationWorker(factory)
+                worker = SimulationWorker(factory, settings.tomtom_api_key)
                 app.state.simulation_worker = worker
                 worker.start()
                 try:

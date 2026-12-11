@@ -5,14 +5,17 @@ from fastapi import APIRouter, HTTPException, Request
 from app.api.v1.params import AppSettings, Pagination
 from app.core.database import DatabaseSession
 from app.core.errors import NOT_FOUND_RESPONSE
-from app.domain.enums import DispatchMode, SimulationRunStatus
+from app.domain.enums import DispatchMode, OrderStatus, SimulationRunStatus, SlaState
+from app.repositories.sla import order_sla_state
 from app.schemas.common import ErrorResponse, PaginationEnvelope
+from app.schemas.operations import SimulationOperationsResponse
 from app.schemas.simulation import (
     AnalyticsComparisonResponse,
     DisruptionEvent,
     DisruptionRequest,
     KpiSnapshot,
     SimulationCreateRequest,
+    SimulationOrdersResponse,
     SimulationRun,
 )
 from app.services import simulation as service
@@ -50,11 +53,37 @@ def list_simulations(
 
 
 @router.get("/simulations/{run_id}", responses=NOT_FOUND_RESPONSE)
-def get_simulation(run_id: UUID, session: DatabaseSession) -> SimulationRun:
+def get_simulation(run_id: UUID, session: DatabaseSession, request: Request) -> SimulationRun:
     try:
-        return service.get_run(session, run_id)
+        run = service.get_run(session, run_id)
     except LookupError as exc:
         raise HTTPException(404) from exc
+    return attach_live_metrics(request, run)
+
+
+def attach_live_metrics(request: Request, run: SimulationRun) -> SimulationRun:
+    worker = getattr(request.app.state, "simulation_worker", None)
+    snapshot = worker.get_order_snapshot(run.id) if worker is not None else None
+    if snapshot is not None and run.status in (
+        SimulationRunStatus.RUNNING, SimulationRunStatus.CANCELLED
+    ):
+        run.live_metrics = snapshot.metrics
+    return run
+
+
+@router.post("/simulations/{run_id}/stop", responses={**NOT_FOUND_RESPONSE, **CONFLICT_RESPONSE})
+def stop_simulation(run_id: UUID, session: DatabaseSession, request: Request) -> SimulationRun:
+    try:
+        with session.begin():
+            run = service.stop_run(session, run_id)
+    except LookupError as exc:
+        raise HTTPException(404) from exc
+    except service.SimulationConflict as exc:
+        raise HTTPException(409) from exc
+    worker = getattr(request.app.state, "simulation_worker", None)
+    if worker is not None:
+        worker.request_stop(run_id)
+    return attach_live_metrics(request, run)
 
 
 @router.post(
@@ -84,6 +113,58 @@ def get_simulation_metrics(
         return service.get_metrics(session, run_id, pagination)
     except LookupError as exc:
         raise HTTPException(404) from exc
+
+
+@router.get(
+    "/simulations/{run_id}/operations",
+    responses=NOT_FOUND_RESPONSE,
+)
+def get_simulation_operations(
+    run_id: UUID,
+    request: Request,
+) -> SimulationOperationsResponse:
+    worker = getattr(request.app.state, "simulation_worker", None)
+    snapshot = worker.get_snapshot(run_id) if worker is not None else None
+    if snapshot is None:
+        raise HTTPException(404)
+    return snapshot
+
+
+@router.get("/simulations/{run_id}/orders", responses=NOT_FOUND_RESPONSE)
+def list_simulation_orders(
+    run_id: UUID,
+    request: Request,
+    pagination: Pagination,
+    order_id: UUID | None = None,
+    status: OrderStatus | None = None,
+    zone: str | None = None,
+    sla_state: SlaState | None = None,
+) -> SimulationOrdersResponse:
+    worker = getattr(request.app.state, "simulation_worker", None)
+    snapshot = worker.get_order_snapshot(run_id) if worker is not None else None
+    if snapshot is None:
+        raise HTTPException(404)
+    zone_key = zone.casefold() if zone is not None else None
+    filtered = [
+        order
+        for order in snapshot.orders
+        if (order_id is None or order.id == order_id)
+        and (status is None or order.status == status)
+        and (zone_key is None or order.delivery_address_label.casefold() == zone_key)
+        and (
+            sla_state is None
+            or order_sla_state(order, snapshot.simulation_time, snapshot.warning_seconds)
+            == sla_state
+        )
+    ]
+    offset = (pagination.page - 1) * pagination.page_size
+    return SimulationOrdersResponse(
+        items=filtered[offset : offset + pagination.page_size],
+        total=len(filtered),
+        page=pagination.page,
+        page_size=pagination.page_size,
+        simulation_time=snapshot.simulation_time,
+    )
 
 
 @router.get("/analytics/comparison", responses={**NOT_FOUND_RESPONSE, **CONFLICT_RESPONSE})

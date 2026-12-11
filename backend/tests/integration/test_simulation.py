@@ -1,9 +1,11 @@
+from datetime import datetime
 from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
 from app.models.simulation import SimulationRun, SimulationScenario
+from app.simulation.engine import timestamp
 
 PREFIX = "/api/v1"
 RUNS = f"{PREFIX}/simulations"
@@ -177,10 +179,118 @@ def test_live_disruptions_publish_only_visible_committed_records(client):
     assert response.status_code == 200, response.text
 
 
+def test_orders_and_live_metrics_follow_running_simulation(client):
+    run = create(
+        client,
+        simulation_seconds_per_wall_second=600,
+        scheduled_disruptions=[],
+        demand_profile=[
+            {"starts_at_seconds": 0, "ends_at_seconds": 3600, "demand_multiplier": 1}
+        ],
+    )
+    url = f"{RUNS}/{run['id']}"
+    active_ids = set()
+    delivered_ids = set()
+    saw_live_delivery = False
+    deadline = monotonic() + 15
+    while monotonic() < deadline:
+        detail = client.get(url).json()
+        assert detail["status"] != "failed"
+        result = client.get(f"{url}/orders", params={"page_size": 100})
+        if result.status_code == 200:
+            orders = result.json()["items"]
+            active_ids.update(
+                order["id"] for order in orders if order["status"] not in {"delivered", "cancelled"}
+            )
+            delivered_ids.update(order["id"] for order in orders if order["status"] == "delivered")
+        if detail["status"] == "running" and detail["live_metrics"]:
+            saw_live_delivery |= detail["live_metrics"]["delivered_order_count"] > 0
+        if detail["status"] == "completed" and result.is_success:
+            break
+        sleep(0.04)
+    else:
+        raise AssertionError("Simulation order feed did not complete")
+
+    assert saw_live_delivery
+    assert active_ids & delivered_ids
+    delivered = client.get(f"{url}/orders", params={"status": "delivered", "page_size": 1}).json()
+    assert delivered["total"] == detail["kpi_summary"]["delivered_order_count"] > 1
+    first = delivered["items"][0]
+    assert first["delivered_at"] is not None
+    detail_orders = client.get(f"{url}/orders", params={"order_id": first["id"]}).json()
+    assert detail_orders["items"] == [first]
+    assert client.post(f"{url}/stop").status_code == 409
+    map_orders = client.get(f"{url}/operations").json()["orders"]
+    assert all(order["id"] not in delivered_ids for order in map_orders)
+
+
+def test_stopping_a_run_preserves_its_partial_results_and_halts_the_clock(client):
+    main = create(
+        client,
+        simulation_seconds_per_wall_second=240,
+        scheduled_disruptions=[],
+        demand_profile=[
+            {"starts_at_seconds": 0, "ends_at_seconds": 3600, "demand_multiplier": 1}
+        ],
+    )
+    url = f"{RUNS}/{main['id']}"
+    wait_for_status(client, main["id"], "running")
+
+    queued = create(client, scheduled_disruptions=[])
+    cancelled_queue = client.post(f"{RUNS}/{queued['id']}/stop")
+    assert cancelled_queue.status_code == 200
+    assert cancelled_queue.json()["status"] == "cancelled"
+    assert cancelled_queue.json()["elapsed_seconds"] == 0
+
+    deadline = monotonic() + 12
+    while monotonic() < deadline:
+        run = client.get(url).json()
+        if run["live_metrics"] and run["live_metrics"]["delivered_order_count"]:
+            break
+        sleep(0.04)
+    else:
+        raise AssertionError("No live deliveries before stopping")
+
+    fleet = run["live_metrics"]
+    assert sum(fleet[key] for key in (
+        "available_rider_count", "busy_rider_count", "on_break_rider_count", "offline_rider_count"
+    )) == PAYLOAD["rider_count"]
+    on_duty = fleet["available_rider_count"] + fleet["busy_rider_count"]
+    if on_duty:
+        busy_share = 100 * fleet["busy_rider_count"] / on_duty
+        assert abs(fleet["rider_utilization_percent"] - busy_share) < 1e-9
+
+    stopped = client.post(f"{url}/stop")
+    assert stopped.status_code == 200
+    stopped = stopped.json()
+    assert stopped["status"] == "cancelled"
+    assert 0 < stopped["progress_percent"] < 100
+    assert stopped["ended_at"] is not None
+    assert client.post(f"{url}/stop").json()["ended_at"] == stopped["ended_at"]
+
+    deadline = monotonic() + 8
+    while monotonic() < deadline:
+        final = client.get(url).json()
+        saved = final["kpi_summary"]
+        assert final["elapsed_seconds"] == stopped["elapsed_seconds"]
+        stopped_at = timestamp(final["elapsed_seconds"])
+        if saved and datetime.fromisoformat(saved["recorded_at"]) == stopped_at:
+            break
+        sleep(0.04)
+    else:
+        raise AssertionError("Stop did not save the final checkpoint")
+
+    delivered = client.get(f"{url}/orders", params={"status": "delivered"}).json()
+    assert delivered["total"] == saved["delivered_order_count"] > 0
+    assert client.get(url).json()["status"] == "cancelled"
+
+
 def test_missing_runs_and_invalid_config(client):
     missing = uuid4()
     assert client.get(f"{RUNS}/{missing}").status_code == 404
     assert client.get(f"{RUNS}/{missing}/metrics").status_code == 404
+    assert client.get(f"{RUNS}/{missing}/orders").status_code == 404
+    assert client.post(f"{RUNS}/{missing}/stop").status_code == 404
     assert (
         client.post(f"{RUNS}/{missing}/disruptions", json={"disruption_type": "rain"}).status_code
         == 404

@@ -94,13 +94,14 @@ function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
   const { entityId } = useParams();
   const [query] = useSearchParams();
   const orderId = query.get('order_id');
+  const runId = query.get('run_id');
   switch (path) {
     case '/':
       return <Overview />;
     case '/live-map':
-      return <LiveMap key={orderId} orderId={orderId} />;
+      return <LiveMap key={orderId} orderId={orderId} runId={runId ?? undefined} />;
     case '/orders':
-      return <Orders orderId={orderId} />;
+      return <Orders orderId={orderId} runId={runId} />;
     case '/stores':
       return <Stores storeId={entityId} />;
     case '/riders':

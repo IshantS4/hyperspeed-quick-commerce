@@ -1,7 +1,14 @@
 from typing import Literal
 from uuid import UUID
 
-from pydantic import NonNegativeFloat, NonNegativeInt, PositiveInt, ValidationInfo, field_validator
+from pydantic import (
+    Field,
+    NonNegativeFloat,
+    NonNegativeInt,
+    PositiveInt,
+    ValidationInfo,
+    field_validator,
+)
 
 from app.domain.enums import (
     DataMode,
@@ -76,6 +83,26 @@ class MapOperationsResponse(ContractModel):
     geo_grid_cells: list[MapGeoGridCell]
     last_updated_at: UtcTimestamp
     data_mode: DataMode
+
+
+class SimulationRiderRoadLeg(ContractModel):
+    leg_id: str
+    geometry: list[Coordinate]
+    progress_percent: Percent
+
+
+class SimulationServiceArea(ContractModel):
+    store_id: UUID
+    rings: list[list[Coordinate]]
+    order_ids: list[UUID] = Field(default_factory=list)
+
+
+class SimulationOperationsResponse(MapOperationsResponse):
+    run_id: UUID
+    elapsed_seconds: NonNegativeInt
+    progress_percent: Percent
+    rider_road_legs: dict[UUID, SimulationRiderRoadLeg] = Field(default_factory=dict)
+    service_areas: list[SimulationServiceArea] = Field(default_factory=list)
 
 
 class OrderEventData(ContractModel):

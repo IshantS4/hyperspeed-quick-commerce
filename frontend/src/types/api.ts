@@ -278,6 +278,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/simulations/{run_id}/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Simulation Operations */
+        get: operations["get_simulation_operations_api_v1_simulations__run_id__operations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/simulations/{run_id}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Simulation Orders */
+        get: operations["list_simulation_orders_api_v1_simulations__run_id__orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/simulations/{run_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop Simulation */
+        post: operations["stop_simulation_api_v1_simulations__run_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stores": {
         parameters: {
             query?: never;
@@ -1314,6 +1365,8 @@ export interface components {
              * Format: uuid
              */
             rider_id: string;
+            /** Route Geometry */
+            route_geometry?: components["schemas"]["Coordinate"][] | null;
             routing_mode: components["schemas"]["RoutingMode"];
             solver_status: components["schemas"]["SolverStatus"];
             /** Stops */
@@ -1431,6 +1484,31 @@ export interface components {
             run_id: string;
             status: components["schemas"]["SimulationRunStatus"];
         };
+        /** SimulationLiveMetrics */
+        SimulationLiveMetrics: {
+            /** Active Order Count */
+            active_order_count: number;
+            /** Available Rider Count */
+            available_rider_count: number;
+            /** Average Delivery Time Seconds */
+            average_delivery_time_seconds: number | null;
+            /** Busy Rider Count */
+            busy_rider_count: number;
+            /** Delayed Order Count */
+            delayed_order_count: number;
+            /** Delivered Order Count */
+            delivered_order_count: number;
+            /** Offline Rider Count */
+            offline_rider_count: number;
+            /** On Break Rider Count */
+            on_break_rider_count: number;
+            /** On Time Delivery Percent */
+            on_time_delivery_percent: number | null;
+            /** Pending Order Count */
+            pending_order_count: number;
+            /** Rider Utilization Percent */
+            rider_utilization_percent: number | null;
+        };
         /** SimulationMetricsEventData */
         SimulationMetricsEventData: {
             /**
@@ -1443,6 +1521,56 @@ export interface components {
              * Format: uuid
              */
             run_id: string;
+        };
+        /** SimulationOperationsResponse */
+        SimulationOperationsResponse: {
+            data_mode: components["schemas"]["DataMode"];
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /** Geo Grid Cells */
+            geo_grid_cells: components["schemas"]["MapGeoGridCell"][];
+            /**
+             * Last Updated At
+             * Format: date-time
+             */
+            last_updated_at: string;
+            /** Orders */
+            orders: components["schemas"]["Order"][];
+            /** Progress Percent */
+            progress_percent: number;
+            /** Rider Road Legs */
+            rider_road_legs?: {
+                [key: string]: components["schemas"]["SimulationRiderRoadLeg"];
+            };
+            /** Riders */
+            riders: components["schemas"]["Rider"][];
+            /** Routes */
+            routes: components["schemas"]["RoutePlan"][];
+            /**
+             * Run Id
+             * Format: uuid
+             */
+            run_id: string;
+            /** Service Areas */
+            service_areas?: components["schemas"]["SimulationServiceArea"][];
+            /** Stores */
+            stores: components["schemas"]["Store"][];
+        };
+        /** SimulationOrdersResponse */
+        SimulationOrdersResponse: {
+            /** Items */
+            items: components["schemas"]["Order"][];
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+            /**
+             * Simulation Time
+             * Format: date-time
+             */
+            simulation_time: string;
+            /** Total */
+            total: number;
         };
         /** SimulationProgressEventData */
         SimulationProgressEventData: {
@@ -1469,6 +1597,15 @@ export interface components {
             /** Shift Starts At Seconds */
             shift_starts_at_seconds: number;
         };
+        /** SimulationRiderRoadLeg */
+        SimulationRiderRoadLeg: {
+            /** Geometry */
+            geometry: components["schemas"]["Coordinate"][];
+            /** Leg Id */
+            leg_id: string;
+            /** Progress Percent */
+            progress_percent: number;
+        };
         /** SimulationRun */
         SimulationRun: {
             /** Algorithm Version */
@@ -1494,6 +1631,7 @@ export interface components {
              */
             id: string;
             kpi_summary: components["schemas"]["KpiSnapshot"] | null;
+            live_metrics?: components["schemas"]["SimulationLiveMetrics"] | null;
             mode: components["schemas"]["DispatchMode"];
             /** Progress Percent */
             progress_percent: number;
@@ -1551,6 +1689,18 @@ export interface components {
             stores: components["schemas"]["SimulationStore"][];
             /** Travel Time Profile */
             travel_time_profile: string;
+        };
+        /** SimulationServiceArea */
+        SimulationServiceArea: {
+            /** Order Ids */
+            order_ids?: string[];
+            /** Rings */
+            rings: components["schemas"]["Coordinate"][][];
+            /**
+             * Store Id
+             * Format: uuid
+             */
+            store_id: string;
         };
         /** SimulationStore */
         SimulationStore: {
@@ -2560,6 +2710,169 @@ export interface operations {
             };
             /** @description Resource not found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_simulation_operations_api_v1_simulations__run_id__operations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOperationsResponse"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    list_simulation_orders_api_v1_simulations__run_id__orders_get: {
+        parameters: {
+            query?: {
+                order_id?: string | null;
+                status?: components["schemas"]["OrderStatus"] | null;
+                zone?: string | null;
+                sla_state?: components["schemas"]["SlaState"] | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationOrdersResponse"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stop_simulation_api_v1_simulations__run_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationRun"];
+                };
+            };
+            /** @description Resource not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid run state or pairing */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

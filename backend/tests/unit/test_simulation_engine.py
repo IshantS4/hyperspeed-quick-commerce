@@ -8,7 +8,7 @@ from sqlalchemy import event
 from sqlalchemy.orm.attributes import NO_VALUE
 
 from app.core.config import Settings
-from app.domain.enums import DispatchMode, DisruptionType, OrderStatus, RiderStatus
+from app.domain.enums import DispatchMode, DisruptionType, OrderStatus, RiderStatus, StoreStatus
 from app.domain.state_machine import validate_order_transition
 from app.metrics.kpi import DecisionLatency, calculate_kpis
 from app.models import InventoryItem, Order, Rider, Store
@@ -105,11 +105,37 @@ def test_disrupted_simulation_preserves_hard_constraints(mode):
     config = scenario(scheduled_disruptions=None)
     engine = SimulationEngine(config, uuid4(), mode)
     audit_safety(engine)
+    assert len(engine.service_areas) == 3
+    assert all(engine.service_area_owners.values())
+    assert all(
+        order.assigned_store_id == engine.service_area_owners[order.id]
+        for order in engine.placed.values()
+        if order.assigned_store_id is not None
+    )
     assert {event.disruption_type for event in engine.events_by_id.values()} == {
         DisruptionType.DEMAND_SURGE,
         DisruptionType.RAIN,
         DisruptionType.STORE_STOCK_OUT,
     }
+
+
+@pytest.mark.parametrize("mode", list(DispatchMode))
+def test_order_waits_for_its_service_area_store_when_it_is_closed(mode):
+    engine = SimulationEngine(scenario(), uuid4(), mode, concurrent_orders=1)
+    owner, *other_stores = engine.data.stores.values()
+    order = engine.data.orders[0]
+    order.latitude, order.longitude = owner.latitude, owner.longitude
+    owner.status = StoreStatus.CLOSED
+    engine.advance(60, inclusive=True)
+
+    assert engine.service_area_owners[order.id] == owner.id
+    assert all(store.status == StoreStatus.OPEN for store in other_stores)
+    assert order.assigned_store_id is None
+    assert order.id in engine.pending
+
+    owner.status = StoreStatus.OPEN
+    engine.advance(120, inclusive=True)
+    assert order.assigned_store_id == owner.id
 
 
 def test_demo_scale_and_peak_generation():
@@ -202,8 +228,12 @@ def test_rain_changes_active_eta_and_keeps_first_forecast_for_mae():
     assert engine.first_etas[order.id] == first_eta
 
 
-def test_stock_out_uses_an_alternate_store_and_restores_remaining_stock():
-    engine = SimulationEngine(scenario(), uuid4(), DispatchMode.BASELINE, concurrent_orders=1)
+@pytest.mark.parametrize("legacy", [False, True])
+def test_stock_out_respects_store_policy_and_restores_remaining_stock(legacy):
+    config = scenario()
+    if legacy:
+        config = config.model_copy(update={"algorithm_version": "phase4-1/dispatch-1"})
+    engine = SimulationEngine(config, uuid4(), DispatchMode.BASELINE, concurrent_orders=1)
     first_store = next(iter(engine.data.stores.values()))
     order = engine.data.orders[0]
     order.latitude, order.longitude = first_store.latitude, first_store.longitude
@@ -221,9 +251,15 @@ def test_stock_out_uses_an_alternate_store_and_restores_remaining_stock():
         "live",
     )
     engine.advance(2)
-    assert order.assigned_store_id is not None and order.assigned_store_id != first_store.id
+    if legacy:
+        assert order.assigned_store_id is not None and order.assigned_store_id != first_store.id
+    else:
+        assert order.assigned_store_id is None
+        assert order.id in engine.pending
     assert all(engine.stock_view()[first_store.id][sku].available_quantity == 0 for sku in sku_list)
     engine.advance(301)
+    if not legacy:
+        assert order.assigned_store_id == first_store.id
     assert all(engine.stock_view()[first_store.id][sku].available_quantity > 0 for sku in sku_list)
     assert engine.events_by_id[event_id].adaptations[0].affected_entity_ids == [first_store.id]
 

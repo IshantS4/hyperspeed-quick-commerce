@@ -22,10 +22,13 @@ from app.schemas.simulation import (
     SimulationStore,
 )
 
+from .service_areas import SERVICE_AREA_ALGORITHM_VERSION
+
 DAY_SECONDS = 86_400
 SIMULATION_START = datetime(2026, 12, 5, 18, 30, tzinfo=UTC)
 CONFIG_VERSION = "phase4-1"
-ALGORITHM_VERSION = "phase4-1"
+ALGORITHM_VERSION = SERVICE_AREA_ALGORITHM_VERSION
+SUPPORTED_ALGORITHM_VERSIONS = (ALGORITHM_VERSION, "phase4-1")
 DISRUPTION_DEFAULTS = {
     DisruptionType.DEMAND_SURGE: (3600, 1.8),
     DisruptionType.RAIN: (2700, 1.45),

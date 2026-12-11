@@ -2906,6 +2906,20 @@
             "title": "Rider Id",
             "type": "string"
           },
+          "route_geometry": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Coordinate"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Route Geometry"
+          },
           "routing_mode": {
             "$ref": "#/components/schemas/RoutingMode"
           },
@@ -3183,7 +3197,7 @@
             "anyOf": [
               {
                 "maximum": 86400.0,
-                "minimum": 60.0,
+                "minimum": 1.0,
                 "type": "number"
               },
               {
@@ -3270,6 +3284,104 @@
         "title": "SimulationEventData",
         "type": "object"
       },
+      "SimulationLiveMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "active_order_count": {
+            "minimum": 0.0,
+            "title": "Active Order Count",
+            "type": "integer"
+          },
+          "available_rider_count": {
+            "minimum": 0.0,
+            "title": "Available Rider Count",
+            "type": "integer"
+          },
+          "average_delivery_time_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Delivery Time Seconds"
+          },
+          "busy_rider_count": {
+            "minimum": 0.0,
+            "title": "Busy Rider Count",
+            "type": "integer"
+          },
+          "delayed_order_count": {
+            "minimum": 0.0,
+            "title": "Delayed Order Count",
+            "type": "integer"
+          },
+          "delivered_order_count": {
+            "minimum": 0.0,
+            "title": "Delivered Order Count",
+            "type": "integer"
+          },
+          "offline_rider_count": {
+            "minimum": 0.0,
+            "title": "Offline Rider Count",
+            "type": "integer"
+          },
+          "on_break_rider_count": {
+            "minimum": 0.0,
+            "title": "On Break Rider Count",
+            "type": "integer"
+          },
+          "on_time_delivery_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Time Delivery Percent"
+          },
+          "pending_order_count": {
+            "minimum": 0.0,
+            "title": "Pending Order Count",
+            "type": "integer"
+          },
+          "rider_utilization_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rider Utilization Percent"
+          }
+        },
+        "required": [
+          "active_order_count",
+          "pending_order_count",
+          "busy_rider_count",
+          "available_rider_count",
+          "on_break_rider_count",
+          "offline_rider_count",
+          "rider_utilization_percent",
+          "delivered_order_count",
+          "delayed_order_count",
+          "average_delivery_time_seconds",
+          "on_time_delivery_percent"
+        ],
+        "title": "SimulationLiveMetrics",
+        "type": "object"
+      },
       "SimulationMetricsEventData": {
         "additionalProperties": false,
         "properties": {
@@ -3289,6 +3401,143 @@
           "recorded_at"
         ],
         "title": "SimulationMetricsEventData",
+        "type": "object"
+      },
+      "SimulationOperationsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "data_mode": {
+            "$ref": "#/components/schemas/DataMode"
+          },
+          "elapsed_seconds": {
+            "minimum": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "geo_grid_cells": {
+            "items": {
+              "$ref": "#/components/schemas/MapGeoGridCell"
+            },
+            "title": "Geo Grid Cells",
+            "type": "array"
+          },
+          "last_updated_at": {
+            "format": "date-time",
+            "title": "Last Updated At",
+            "type": "string"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "progress_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "type": "number"
+          },
+          "rider_road_legs": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SimulationRiderRoadLeg"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Rider Road Legs",
+            "type": "object"
+          },
+          "riders": {
+            "items": {
+              "$ref": "#/components/schemas/Rider"
+            },
+            "title": "Riders",
+            "type": "array"
+          },
+          "routes": {
+            "items": {
+              "$ref": "#/components/schemas/RoutePlan"
+            },
+            "title": "Routes",
+            "type": "array"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "service_areas": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationServiceArea"
+            },
+            "title": "Service Areas",
+            "type": "array"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "stores",
+          "riders",
+          "orders",
+          "routes",
+          "geo_grid_cells",
+          "last_updated_at",
+          "data_mode",
+          "run_id",
+          "elapsed_seconds",
+          "progress_percent"
+        ],
+        "title": "SimulationOperationsResponse",
+        "type": "object"
+      },
+      "SimulationOrdersResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Order"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "page": {
+            "exclusiveMinimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "page_size": {
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Page Size",
+            "type": "integer"
+          },
+          "simulation_time": {
+            "format": "date-time",
+            "title": "Simulation Time",
+            "type": "string"
+          },
+          "total": {
+            "minimum": 0.0,
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "page",
+          "page_size",
+          "simulation_time"
+        ],
+        "title": "SimulationOrdersResponse",
         "type": "object"
       },
       "SimulationProgressEventData": {
@@ -3350,6 +3599,35 @@
         "title": "SimulationRider",
         "type": "object"
       },
+      "SimulationRiderRoadLeg": {
+        "additionalProperties": false,
+        "properties": {
+          "geometry": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinate"
+            },
+            "title": "Geometry",
+            "type": "array"
+          },
+          "leg_id": {
+            "title": "Leg Id",
+            "type": "string"
+          },
+          "progress_percent": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Progress Percent",
+            "type": "number"
+          }
+        },
+        "required": [
+          "leg_id",
+          "geometry",
+          "progress_percent"
+        ],
+        "title": "SimulationRiderRoadLeg",
+        "type": "object"
+      },
       "SimulationRun": {
         "additionalProperties": false,
         "properties": {
@@ -3406,6 +3684,16 @@
             "anyOf": [
               {
                 "$ref": "#/components/schemas/KpiSnapshot"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "live_metrics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationLiveMetrics"
               },
               {
                 "type": "null"
@@ -3562,7 +3850,7 @@
           "simulation_seconds_per_wall_second": {
             "anyOf": [
               {
-                "minimum": 60.0,
+                "minimum": 1.0,
                 "type": "number"
               },
               {
@@ -3616,6 +3904,40 @@
           "riders"
         ],
         "title": "SimulationScenario",
+        "type": "object"
+      },
+      "SimulationServiceArea": {
+        "additionalProperties": false,
+        "properties": {
+          "order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Order Ids",
+            "type": "array"
+          },
+          "rings": {
+            "items": {
+              "items": {
+                "$ref": "#/components/schemas/Coordinate"
+              },
+              "type": "array"
+            },
+            "title": "Rings",
+            "type": "array"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "rings"
+        ],
+        "title": "SimulationServiceArea",
         "type": "object"
       },
       "SimulationStore": {
@@ -5324,6 +5646,293 @@
           }
         },
         "summary": "Get Simulation Metrics",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/operations": {
+      "get": {
+        "operationId": "get_simulation_operations_api_v1_simulations__run_id__operations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOperationsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get Simulation Operations",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/orders": {
+      "get": {
+        "operationId": "list_simulation_orders_api_v1_simulations__run_id__orders_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Order Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OrderStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "zone",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Zone"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sla_state",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/SlaState"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sla State"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "exclusiveMinimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page_size",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Page Size",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationOrdersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "List Simulation Orders",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/stop": {
+      "post": {
+        "operationId": "stop_simulation_api_v1_simulations__run_id__stop_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationRun"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid run state or pairing"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Stop Simulation",
         "tags": [
           "simulation"
         ]

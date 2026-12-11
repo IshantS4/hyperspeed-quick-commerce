@@ -8,7 +8,7 @@ import networkx as nx
 
 from app.core.config import Settings
 from app.domain.enums import RoutingMode
-from app.optimization.geo_utils import distance_meters, project
+from app.optimization.geo_utils import distance_meters, project, unproject
 from app.schemas.common import Coordinate
 
 MAX_GRAPH_SPEED_METERS_PER_SECOND = 9.0
@@ -20,6 +20,7 @@ class RouteLeg:
     distance_meters: float
     duration_seconds: float
     routing_mode: RoutingMode
+    geometry: tuple[Coordinate, ...] | None = None
 
 
 class RouteUnavailable(Exception):
@@ -28,6 +29,33 @@ class RouteUnavailable(Exception):
 
 class RoutingProvider(Protocol):
     def route(self, start: Coordinate, end: Coordinate) -> RouteLeg: ...
+
+
+def tomtom_road_geometry(
+    client: httpx.Client,
+    api_key: str,
+    start: Coordinate,
+    end: Coordinate,
+) -> list[Coordinate]:
+    if start == end:
+        return []
+    locations = f"{start.latitude},{start.longitude}:{end.latitude},{end.longitude}"
+    try:
+        response = client.get(
+            f"https://api.tomtom.com/routing/1/calculateRoute/{locations}/json",
+            params={
+                "key": api_key,
+                "travelMode": "motorcycle",
+                "traffic": "false",
+                "routeRepresentation": "polyline",
+            },
+        )
+        response.raise_for_status()
+        points = response.json()["routes"][0]["legs"][0]["points"]
+        geometry = [Coordinate.model_validate(point) for point in points]
+    except (httpx.HTTPError, ValueError, KeyError, TypeError, IndexError):
+        return []
+    return geometry if len(geometry) >= 2 else []
 
 
 class OsrmRoutingProvider:
@@ -47,7 +75,7 @@ class OsrmRoutingProvider:
         try:
             response = self.client.get(
                 f"{self.base_url}/route/v1/driving/{coordinates}",
-                params={"overview": "false", "alternatives": "false"},
+                params={"overview": "full", "alternatives": "false", "geometries": "geojson"},
                 timeout=self.timeout_seconds,
             )
             if response.status_code == 400 and response.json().get("code") in {
@@ -73,7 +101,22 @@ class OsrmRoutingProvider:
         ) as exc:
             self.offline = True
             raise RouteUnavailable("OSRM request failed") from exc
-        return RouteLeg(distance, duration * self.rain_multiplier, RoutingMode.OSRM)
+        geometry = None
+        raw_geometry = route.get("geometry")
+        if isinstance(raw_geometry, dict) and raw_geometry.get("type") == "LineString":
+            coordinates = raw_geometry.get("coordinates")
+            if isinstance(coordinates, list):
+                geometry = tuple(
+                    Coordinate(latitude=float(point[1]), longitude=float(point[0]))
+                    for point in coordinates
+                    if isinstance(point, list) and len(point) >= 2
+                )
+        return RouteLeg(
+            distance,
+            duration * self.rain_multiplier,
+            RoutingMode.OSRM,
+            geometry or None,
+        )
 
 
 @lru_cache(maxsize=4)
@@ -140,7 +183,21 @@ class LocalGraphRoutingProvider:
             edge = self.graph[first][second]
             distance += edge["distance_meters"]
             duration += edge["duration_seconds"]
-        return RouteLeg(distance, duration * self.rain_multiplier, RoutingMode.LOCAL_GRAPH)
+        geometry = [start]
+        for node in path:
+            geometry.append(
+                unproject(
+                    node[0] * self.spacing_meters,
+                    node[1] * self.spacing_meters,
+                )
+            )
+        geometry.append(end)
+        return RouteLeg(
+            distance,
+            duration * self.rain_multiplier,
+            RoutingMode.LOCAL_GRAPH,
+            tuple(geometry),
+        )
 
 
 class SimulatedRoutingProvider:

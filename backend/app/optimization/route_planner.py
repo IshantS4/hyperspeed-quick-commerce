@@ -29,6 +29,7 @@ class TripEstimate:
     delivery_seconds: tuple[float, ...]
     distance_meters: float
     routing_mode: RoutingMode
+    route_geometry: tuple[Coordinate, ...] | None = None
 
     @property
     def duration_seconds(self) -> float:
@@ -57,11 +58,20 @@ def estimate_trip(
     elapsed = pickup_seconds
     distance = pickup_leg.distance_meters if pickup_leg else 0.0
     modes = [pickup_leg.routing_mode] if pickup_leg and pickup_leg.distance_meters else []
+    route_geometry: list[Coordinate] = []
+    if pickup_leg and pickup_leg.geometry:
+        route_geometry.extend(pickup_leg.geometry)
+    elif pickup_leg:
+        route_geometry.extend((location,))
     deliveries = []
     for order in orders:
         destination = Coordinate.model_validate(order.customer_location)
         leg = routing.route(location, destination)
         modes.append(leg.routing_mode)
+        if leg.geometry:
+            route_geometry.extend(leg.geometry)
+        else:
+            route_geometry.extend((location, destination))
         distance += leg.distance_meters
         elapsed += leg.duration_seconds + config.settings.dispatch_dropoff_service_seconds
         deliveries.append(elapsed)
@@ -72,6 +82,7 @@ def estimate_trip(
         tuple(deliveries),
         distance,
         max(modes, key=ROUTING_MODE_ORDER.index),
+        tuple(route_geometry) if route_geometry else None,
     )
 
 
@@ -244,4 +255,5 @@ def plan_route(
         total_duration_seconds=estimate.duration_seconds,
         solver_status=status,
         created_at=now,
+        route_geometry=list(estimate.route_geometry) if estimate.route_geometry else None,
     ), predictions

@@ -28,7 +28,7 @@ describe('Simulation data', () => {
       </MemoryRouter>,
     );
     expect(html).toContain('Bengaluru Peak Hour — Demo');
-    for (const value of [42, 3, 30, 2000])
+    for (const value of [42, 3, 30, 2304])
       expect(html).toContain(`value="${value}"`);
     expect(html).toContain('Run baseline');
     expect(html).toContain('Run optimized');
@@ -63,10 +63,15 @@ describe('Simulation data', () => {
           loading={false}
           injecting={false}
           onDisrupt={vi.fn()}
+          onStop={vi.fn()}
         />,
       );
     expect(markup(run)).toContain('value="37.5"');
     expect(markup(run)).not.toContain('disabled=""');
+    expect(markup(run)).toContain('Stop simulation');
+    expect(markup({ ...run, status: 'queued' })).toContain('Stop simulation');
+    expect(markup({ ...run, status: 'cancelled' })).not.toContain('Stop simulation');
+    expect(markup({ ...run, status: 'cancelled' })).toContain('Stopped');
     expect(
       markup({ ...run, status: 'completed', progress_percent: 100 }),
     ).toContain('disabled=""');

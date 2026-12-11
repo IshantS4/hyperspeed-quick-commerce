@@ -91,6 +91,11 @@ class DispatchCycle:
         default_factory=lambda: defaultdict(dict)
     )
 
+    required_store_by_order: dict[UUID, UUID | None] = field(default_factory=dict)
+
+    def store_can_serve(self, store_id: UUID, order: Order) -> bool:
+        return self.required_store_by_order.get(order.id, store_id) == store_id
+
     def reject(self, orders: Iterable[Order], code: str) -> None:
         for order in orders:
             self.reasons[order.id][code] = DecisionReason(
@@ -112,6 +117,8 @@ class DispatchCycle:
         resources: dict[UUID, tuple[dict[str, int], int]] = {}
 
         def eligible(store_id: UUID) -> bool:
+            if not self.store_can_serve(store_id, order):
+                return False
             store = self.snapshot.stores[store_id]
             if store.is_simulated != order.is_simulated or (
                 held and order.assigned_store_id != store_id

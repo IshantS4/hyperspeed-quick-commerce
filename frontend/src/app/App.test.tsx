@@ -5,7 +5,7 @@ import { App } from './App';
 
 describe('the navigation shell', () => {
   it.each([
-    ['/', 'Operations overview'],
+    ['/', 'Operations Control Room'],
     ['/orders', 'Orders'],
     ['/stores', 'Stores'],
     ['/riders', 'Riders'],

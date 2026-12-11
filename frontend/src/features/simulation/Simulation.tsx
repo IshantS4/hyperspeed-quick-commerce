@@ -6,6 +6,11 @@ import { invalidate, useSnapshot } from '../../api/operationsFeed';
 import { DataState, Status, requestErrorDescription } from '../../app/ui';
 import type { components } from '../../types/api';
 import { RunHistory } from './RunHistory';
+import { stopSimulationRun } from './stopRun';
+import {
+  LIVE_SIMULATION_SECONDS_PER_WALL_SECOND,
+  liveDemandProfile,
+} from './playback';
 
 type Request = components['schemas']['SimulationCreateRequest'];
 type Run = components['schemas']['SimulationRun'];
@@ -17,9 +22,9 @@ const defaults = {
   random_seed: 42,
   store_count: 3,
   rider_count: 30,
-  orders_per_day: 2000,
+  orders_per_day: 2304,
   sku_count: 40,
-  scenario_duration_hours: 24,
+  scenario_duration_hours: 2,
   baseline_policy: 'nearest_store_first_available_rider',
   include_demand_surge: true,
   include_rain_disruption: true,
@@ -47,12 +52,16 @@ export function RunProgress({
   error,
   injecting,
   onDisrupt,
+  stopping = false,
+  onStop,
 }: {
   run?: Run;
   loading: boolean;
   error?: string;
   injecting: boolean;
   onDisrupt: (type: Disruption) => void;
+  stopping?: boolean;
+  onStop?: () => void;
 }) {
   const reduce = useReducedMotion();
   const active = run?.status === 'running';
@@ -74,7 +83,9 @@ export function RunProgress({
                   : { duration: 0 }
               }
             />
-            <Status value={run.status} />
+            {run.status === 'cancelled'
+              ? <span className="pill" data-status="cancelled">Stopped</span>
+              : <Status value={run.status} />}
           </div>
         )}
       </div>
@@ -121,6 +132,13 @@ export function RunProgress({
             </span>{' '}
             simulated seconds elapsed
           </p>
+          {onStop && (active || run.status === 'queued') && (
+            <div>
+              <button type="button" disabled={stopping} onClick={onStop}>
+                {stopping ? 'Stopping simulation' : 'Stop simulation'}
+              </button>
+            </div>
+          )}
           <div>
             <h3>Live disruptions</h3>
             <div className="filters">
@@ -128,7 +146,7 @@ export function RunProgress({
                 <button
                   key={type}
                   type="button"
-                  disabled={!active || injecting}
+                  disabled={!active || injecting || stopping}
                   onClick={() => onDisrupt(type)}
                 >
                   {name}
@@ -182,6 +200,8 @@ export function Simulation() {
   const [interactive, setInteractive] = useState(true);
   const [starting, setStarting] = useState<Mode>();
   const [injecting, setInjecting] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stoppedRun, setStoppedRun] = useState<Run>();
   const [createError, setCreateError] = useState('');
   const [disruptionError, setDisruptionError] = useState<{
     id: string;
@@ -219,8 +239,9 @@ export function Simulation() {
     loadRun,
     selectedId ? 2_000 : undefined,
   );
-  const run =
-    detail?.data ?? (created?.id === selectedId ? created : undefined);
+  const run = stoppedRun?.id === selectedId && detail?.data?.status !== 'cancelled'
+    ? stoppedRun
+    : detail?.data ?? (created?.id === selectedId ? created : undefined);
 
   async function launch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -237,7 +258,12 @@ export function Simulation() {
         body: {
           ...config,
           name: config.name.trim(),
-          simulation_seconds_per_wall_second: interactive ? 720 : null,
+          demand_profile: interactive
+            ? liveDemandProfile(config.scenario_duration_hours ?? defaults.scenario_duration_hours)
+            : config.demand_profile,
+          simulation_seconds_per_wall_second: interactive
+            ? LIVE_SIMULATION_SECONDS_PER_WALL_SECOND
+            : null,
         },
       });
       if (!data) throw new Error('Simulation run is unavailable.');
@@ -254,6 +280,23 @@ export function Simulation() {
       );
     } finally {
       setStarting(undefined);
+    }
+  }
+
+  async function stopRun() {
+    if (!run || stopping || (run.status !== 'running' && run.status !== 'queued')) return;
+    const id = run.id;
+    setStopping(true);
+    setDisruptionError(undefined);
+    try {
+      setStoppedRun(await stopSimulationRun(id));
+    } catch (error) {
+      setDisruptionError({
+        id,
+        message: error instanceof Error ? error.message : 'Could not stop simulation.',
+      });
+    } finally {
+      setStopping(false);
     }
   }
 
@@ -393,6 +436,8 @@ export function Simulation() {
           }
           injecting={injecting}
           onDisrupt={(type) => void disrupt(type)}
+          stopping={stopping}
+          onStop={() => void stopRun()}
         />
       </div>
       <RunHistory

@@ -46,6 +46,7 @@ from app.services.dispatch_snapshot import DispatchSnapshot
 
 from .generator import SIMULATION_START, ScenarioGenerator, entity_id
 from .planning import PlanningMeasurement, SimulationRouting, plan
+from .service_areas import owning_store, scenario_service_areas
 from .trips import Trip, TripStop
 
 ONLINE = (RiderStatus.AVAILABLE, RiderStatus.ASSIGNED, RiderStatus.ON_DELIVERY)
@@ -120,6 +121,8 @@ class SimulationEngine:
         self.sequence = count()
         self.pending: dict[UUID, Order] = {}
         self.placed: dict[UUID, Order] = {}
+        self.service_areas = scenario_service_areas(scenario)
+        self.service_area_owners: dict[UUID, UUID | None] = {}
         self.clocks = {rider_id: RiderClock() for rider_id in self.data.riders}
         self.trips: dict[UUID, Trip] = {}
         self.first_etas: dict[UUID, datetime] = {}
@@ -176,6 +179,10 @@ class SimulationEngine:
             )
 
     def arrive(self, order: Order) -> None:
+        if self.service_areas:
+            self.service_area_owners[order.id] = owning_store(
+                Coordinate.model_validate(order.customer_location), self.service_areas
+            )
         self.placed[order.id] = self.pending[order.id] = order
         if self.mode == DispatchMode.BASELINE or order.priority in (
             OrderPriority.HIGH,
@@ -274,11 +281,11 @@ class SimulationEngine:
         started = perf_counter()
         before = self.routing.route_calls, len(self.routing.cache), self.routing.provider_seconds
         now = timestamp(self.now)
-        self.pending = {
-            order_id: order
-            for order_id, order in self.pending.items()
-            if order.sla_deadline_at > now
-        }
+        expired_orders = [
+            order_id for order_id, order in self.pending.items() if order.sla_deadline_at <= now
+        ]
+        for order_id in expired_orders:
+            advance_order(self.pending.pop(order_id), OrderStatus.CANCELLED)
         available = {
             key: rider
             for key, rider in self.data.riders.items()
@@ -299,6 +306,7 @@ class SimulationEngine:
                 self.config,
                 self.mode,
                 now,
+                required_store_by_order=self.service_area_owners,
             )
 
             def commit(option: RiderOption, dispatch: SimulationDispatch) -> bool:
@@ -350,6 +358,10 @@ class SimulationEngine:
         rider, store = option.rider, option.task.store
         route = dispatch.route
         orders = [self.pending[order_id] for order_id in route.order_ids]
+        if self.service_areas and any(
+            self.service_area_owners.get(order.id) != store.id for order in orders
+        ):
+            return False
         needed: Counter[str] = Counter()
         for order in orders:
             needed.update({item.sku_id: item.quantity for item in order.items})

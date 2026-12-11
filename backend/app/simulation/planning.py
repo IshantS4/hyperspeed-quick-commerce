@@ -49,6 +49,7 @@ class SimulationRouting:
             leg.distance_meters,
             leg.duration_seconds * self.multiplier(start, end),
             leg.routing_mode,
+            leg.geometry,
         )
 
 
@@ -85,16 +86,23 @@ def plan(
         if prepared is None:
             return False, False
         route, etas, reasons = prepared
-        if cycle.mode == DispatchMode.BASELINE:
-            reasons.extend(
-                (
-                    DecisionReason(
-                        code="NEAREST_ELIGIBLE_STORE", message="Shortest routed distance."
-                    ),
-                    DecisionReason(
-                        code="FIRST_AVAILABLE_RIDER", message="Earliest availability first."
-                    ),
+        if cycle.required_store_by_order:
+            reasons.append(
+                DecisionReason(
+                    code="SERVICE_AREA_STORE",
+                    message="The order is assigned to the dark store that serves its area.",
                 )
+            )
+        if cycle.mode == DispatchMode.BASELINE:
+            if not cycle.required_store_by_order:
+                reasons.append(
+                    DecisionReason(
+                        code="NEAREST_ELIGIBLE_STORE",
+                        message="Shortest routed distance.",
+                    )
+                )
+            reasons.append(
+                DecisionReason(code="FIRST_AVAILABLE_RIDER", message="Earliest availability first.")
             )
         if not accept(
             option, SimulationDispatch(route=route, eta_predictions=etas, decision_reasons=reasons)
@@ -157,6 +165,8 @@ def baseline(
             break
         candidates = []
         for store in cycle.snapshot.stores.values():
+            if not cycle.store_can_serve(store.id, order):
+                continue
             stock = stock_for(cycle.snapshot, store, held=False)
             if store_rejections(store, stock_coverage_ratio(order, stock), store.current_load):
                 continue

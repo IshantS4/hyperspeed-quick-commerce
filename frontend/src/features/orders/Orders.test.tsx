@@ -46,6 +46,21 @@ describe('Orders', () => {
     expect(markup).toContain('>5:02</time>');
   });
 
+  it('uses the run clock and retains the run ID in simulation order links', () => {
+    const markup = renderToStaticMarkup(
+      <MemoryRouter>
+        <OrdersTable
+          orders={[order, { ...order, id: 'delivered-test', status: 'delivered' }]}
+          runId="run-test"
+          simulationTime="2026-12-10T10:04:30Z"
+        />
+      </MemoryRouter>,
+    );
+    expect(markup).toContain('>3:30</time>');
+    expect(markup).toContain('data-status="delivered"');
+    expect(markup).toContain('href="/orders?order_id=order-test&amp;run_id=run-test"');
+  });
+
   it('renders backend filter values and the order creation action while loading', () => {
     const markup = renderToStaticMarkup(
       <MemoryRouter>

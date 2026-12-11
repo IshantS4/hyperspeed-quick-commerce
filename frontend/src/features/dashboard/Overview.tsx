@@ -10,11 +10,31 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bike,
+  Clock3,
   Info,
   Package,
+  Play,
+  RefreshCw,
+  Square,
   Store,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  LabelList,
+  RadialBar,
+  RadialBarChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { apiClient } from '../../api/client';
 import './overview.css';
 import {
@@ -31,16 +51,15 @@ import {
 } from '../../app/ui';
 import type { components } from '../../types/api';
 import { LiveMap } from '../live-map/LiveMap';
-import { ApiHealth } from './ApiHealth';
-import { DispatchResults } from './DispatchResults';
-import { OrderTrend } from './OrderTrend';
+import {
+  LIVE_SIMULATION_SECONDS_PER_WALL_SECOND,
+  liveDemandProfile,
+} from '../simulation/playback';
+import { stopSimulationRun } from '../simulation/stopRun';
 
 type Summary = components['schemas']['DashboardSummaryResponse'];
 type OrderRecord = components['schemas']['Order'];
 type OrderTimestamp = Pick<OrderRecord, 'placed_at'>;
-type DispatchPlan = components['schemas']['DispatchPlan'];
-type Tab = 'Orders' | 'Stores' | 'Dispatch';
-const tabs: Tab[] = ['Orders', 'Stores', 'Dispatch'];
 const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 1 });
 const demandWeekdayIndex: Record<string, number> = {
   Mon: 0,
@@ -593,7 +612,7 @@ export function DemandHeatmap() {
   );
 }
 
-function FleetDistribution({ data }: { data?: Summary }) {
+export function FleetDistribution({ data }: { data?: Summary }) {
   const reduce = useReducedMotion();
   const [hoveredPart, setHoveredPart] = useState<string>();
   const parts = [
@@ -705,7 +724,7 @@ function FleetDistribution({ data }: { data?: Summary }) {
   );
 }
 
-function OrdersTable() {
+export function OrdersTable() {
   const load = useCallback(
     async (signal: AbortSignal) =>
       (
@@ -798,7 +817,7 @@ function OrdersTable() {
   );
 }
 
-function StoresTable() {
+export function StoresTable() {
   const load = useCallback(
     async (signal: AbortSignal) =>
       (
@@ -879,212 +898,560 @@ function StoresTable() {
 export function Overview() {
   const snapshot = useSnapshot('summary', loadSummary);
   const data = snapshot?.data;
-  const [tab, setTab] = useState<Tab>('Orders');
-  const [plan, setPlan] = useState<DispatchPlan>();
-  const [optimizing, setOptimizing] = useState(false);
-  const [dispatchError, setDispatchError] = useState('');
+  const [activeRun, setActiveRun] = useState<
+    components['schemas']['SimulationRun'] | undefined
+  >();
+  const [starting, setStarting] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [runError, setRunError] = useState('');
   const [now, setNow] = useState(() => new Date());
   const reduce = useReducedMotion();
+  const startLock = useRef(false);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 
-  async function optimize() {
-    setDispatchError('');
-    setOptimizing(true);
-    setTab('Dispatch');
-    try {
-      const { data } = await apiClient.POST('/api/v1/dispatch/optimize', {
-        body: { mode: 'optimized', order_ids: [] },
+  useEffect(() => {
+    const controller = new AbortController();
+    void apiClient
+      .GET('/api/v1/simulations', {
+        params: { query: { page: 1, page_size: 20 } },
+        signal: controller.signal,
+      })
+      .then(({ data: history }) => {
+        if (!history) return;
+        const newestFirst = [...history.items].sort(
+          (left, right) =>
+            new Date(right.created_at).getTime() -
+            new Date(left.created_at).getTime(),
+        );
+        const run =
+          newestFirst.find(
+            (item) => item.status === 'running' || item.status === 'queued',
+          ) ?? newestFirst[0];
+        setActiveRun(run);
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted)
+          setRunError(
+            requestErrorDescription(
+              error instanceof Error ? error.message : '',
+              'simulation run',
+            ),
+          );
       });
-      if (!data) throw new Error('Dispatch plan is unavailable.');
-      setPlan(data);
-      invalidate('map', 'orders', 'stores', 'riders', 'summary');
+    return () => controller.abort();
+  }, []);
+
+  const polledRunId = activeRun?.id;
+  const polledRunStatus = activeRun?.status;
+  useEffect(() => {
+    if (!polledRunId) return;
+    const runId = polledRunId;
+    const polling = polledRunStatus === 'running' || polledRunStatus === 'queued';
+    const controller = new AbortController();
+    let pending = false;
+    const refresh = () => {
+      if (pending) return;
+      pending = true;
+      void apiClient
+        .GET('/api/v1/simulations/{run_id}', {
+          params: { path: { run_id: runId } },
+          signal: AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)]),
+        })
+        .then(({ data: run }) => {
+          if (run && !controller.signal.aborted) {
+            setActiveRun((current) => (
+              current?.id === runId &&
+              (current.status !== 'cancelled' || run.status === 'cancelled')
+                ? run
+                : current
+            ));
+          }
+        })
+        .catch(() => undefined)
+        .finally(() => { pending = false; });
+    };
+    refresh();
+    const timer = polling ? window.setInterval(refresh, 1_000) : undefined;
+    return () => {
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [polledRunId, polledRunStatus]);
+
+  async function startSimulation() {
+    if (startLock.current) return;
+    startLock.current = true;
+    setStarting(true);
+    setRunError('');
+    try {
+      const { data: run } = await apiClient.POST('/api/v1/simulations', {
+        params: { query: { mode: 'optimized' } },
+        body: {
+          name: 'Bengaluru Live Control Room',
+          store_count: 3,
+          rider_count: 12,
+          orders_per_day: 2160,
+          sku_count: 40,
+          scenario_duration_hours: 2,
+          demand_profile: liveDemandProfile(2),
+          baseline_policy: 'nearest_store_first_available_rider',
+          include_demand_surge: true,
+          include_rain_disruption: true,
+          include_rider_shortage: false,
+          include_store_stock_out: true,
+          simulation_seconds_per_wall_second:
+            LIVE_SIMULATION_SECONDS_PER_WALL_SECOND,
+        },
+      });
+      if (!run) throw new Error('Simulation run is unavailable.');
+      setActiveRun(run);
+      setLiveHistory([]);
+      invalidate('simulation', 'map', 'orders', 'stores', 'riders', 'summary');
     } catch (error) {
-      setDispatchError(
+      setRunError(
         requestErrorDescription(
           error instanceof Error ? error.message : '',
-          'dispatch optimization',
+          'simulation run',
         ),
       );
     } finally {
-      setOptimizing(false);
+      startLock.current = false;
+      setStarting(false);
     }
   }
 
+  const active =
+    activeRun?.status === 'running' || activeRun?.status === 'queued';
+  async function stopSimulation() {
+    if (!activeRun || !active || stopping) return;
+    setStopping(true);
+    setRunError('');
+    try {
+      const stopped = await stopSimulationRun(activeRun.id);
+      setActiveRun((current) => current?.id === stopped.id ? stopped : current);
+    } catch (error) {
+      setRunError(
+        requestErrorDescription(
+          error instanceof Error ? error.message : '',
+          'simulation run',
+        ),
+      );
+    } finally {
+      setStopping(false);
+    }
+  }
+
+  const statusLabels = {
+    queued: 'INITIALIZING',
+    running: 'RUNNING',
+    cancelled: 'STOPPED',
+    failed: 'FAILED',
+    completed: 'COMPLETED',
+  };
+  const runStatus = stopping ? 'STOPPING' : starting ? 'INITIALIZING'
+    : activeRun ? statusLabels[activeRun.status] : 'IDLE';
+  const liveMetrics = activeRun?.live_metrics;
+  const kpi = liveMetrics ?? activeRun?.kpi_summary;
+  const recentDisruptions =
+    (activeRun?.disruptions ?? []).slice(-4).reverse();
+  const [liveHistory, setLiveHistory] = useState<
+    Array<{
+      elapsed: number;
+      delivered: number;
+      eta: number;
+      sla: number;
+    }>
+  >([]);
+  const liveElapsed = activeRun?.elapsed_seconds ?? 0;
+  const liveDelivered = kpi?.delivered_order_count ?? 0;
+  const activeOrders = activeRun ? liveMetrics?.active_order_count : data?.active_order_count;
+  const pendingOrders = activeRun ? liveMetrics?.pending_order_count : data?.pending_order_count;
+  const busyRiders = activeRun ? liveMetrics?.busy_rider_count : data?.busy_rider_count;
+  const availableRiders = activeRun ? liveMetrics?.available_rider_count : data?.available_rider_count;
+  const offlineRiders = activeRun ? liveMetrics?.offline_rider_count : data?.offline_rider_count;
+  const fleetPercent = activeRun ? liveMetrics?.rider_utilization_percent : data?.rider_utilization_percent;
+  const fleetParts = [
+    { name: 'Available', value: availableRiders ?? 0, fill: '#79ad8b' },
+    { name: 'Busy', value: busyRiders ?? 0, fill: '#d2b66d' },
+    ...(activeRun ? [{ name: 'On break', value: liveMetrics?.on_break_rider_count ?? 0, fill: '#89a6bb' }] : []),
+    { name: 'Offline', value: offlineRiders ?? 0, fill: '#a8aea4' },
+  ];
+  const fleetTotal = fleetParts.reduce((total, part) => total + part.value, 0);
+  const liveEta =
+    kpi?.average_delivery_time_seconds == null
+      ? 0
+      : kpi.average_delivery_time_seconds / 60;
+  const liveSla = kpi?.on_time_delivery_percent ?? 0;
+
+  useEffect(() => {
+    if (!activeRun) return;
+    setLiveHistory((history) => {
+      const next = {
+        elapsed: liveElapsed,
+        delivered: liveDelivered,
+        eta: liveEta,
+        sla: liveSla,
+      };
+      const last = history.at(-1);
+      if (
+        last &&
+        last.elapsed === next.elapsed &&
+        last.delivered === next.delivered
+      )
+        return history;
+      return [...history, next].slice(-24);
+    });
+  }, [activeRun, liveElapsed, liveDelivered, liveEta, liveSla]);
+
   return (
-    <div className="ops-overview">
-      <section className="ops-intro">
-        <div>
-          <span className="ops-eyebrow">BENGALURU · OPERATIONS</span>
-          <h1>Operations overview</h1>
-          <p>Live order flow, fulfillment capacity and service health.</p>
+    <div className="control-room">
+      <header className="control-room-header">
+        <div className="control-room-heading">
+          <span className="ops-eyebrow">HYPERSPEED · BENGALURU</span>
+          <h1>Operations Control Room</h1>
         </div>
-        <div className="ops-intro-state">
-          <span className="ops-state-mark" aria-hidden="true" />
-          <span>
-            <strong>
-              {data?.data_mode === 'live'
-                ? 'Live operations'
-                : data?.data_mode === 'simulation'
-                  ? 'Simulation mode'
-                  : data?.data_mode === 'degraded'
-                    ? 'Degraded data'
-                    : 'Awaiting snapshot'}
-            </strong>
-            <small>
-              {dateFormat.format(now)} · {clockFormat.format(now)} IST
-              {data?.last_updated_at
-                ? ` · Updated ${timestamp(data.last_updated_at)}`
-                : ' · Bengaluru'}
-            </small>
+        <div className="control-room-status">
+          <span className="control-room-clock">
+            <Clock3 size={15} aria-hidden="true" />
+            <span>
+              <strong>{clockFormat.format(now)} IST</strong>
+              <small>{dateFormat.format(now)}</small>
+            </span>
+          </span>
+          <span className="control-room-state" data-active={active}>
+            <i aria-hidden="true" />
+            {runStatus}
           </span>
         </div>
-      </section>
+      </header>
 
-      <div className="ops-control-row">
-        <div className="ops-control-label">Activity</div>
-        <div
-          className="ops-segmented"
-          role="tablist"
-          aria-label="Operations data"
-        >
-          {tabs.map((item, index) => (
-            <button
-              key={item}
-              id={`overview-tab-${item}`}
-              role="tab"
-              aria-controls="overview-table-panel"
-              aria-selected={tab === item}
-              tabIndex={tab === item ? 0 : -1}
-              onClick={() => setTab(item)}
-              onKeyDown={(event) => {
-                const destinations: Record<string, number> = {
-                  ArrowLeft: (index + tabs.length - 1) % tabs.length,
-                  ArrowRight: (index + 1) % tabs.length,
-                  Home: 0,
-                  End: tabs.length - 1,
-                };
-                const destination = destinations[event.key];
-                if (destination === undefined) return;
-                const next = tabs[destination];
-                if (!next) return;
-                event.preventDefault();
-                setTab(next);
-                document.getElementById(`overview-tab-${next}`)?.focus();
-              }}
-            >
-              {item}
-            </button>
-          ))}
-        </div>
-        <div className="ops-control-actions">
-          <Link className="ops-open-orders flow-button" to="/orders">
-            <span className="flow-button-label">Open orders</span>
-            <span className="flow-button-arrow" aria-hidden="true">
-              <ArrowRight size={15} />
-            </span>
-          </Link>
-          <button
-            type="button"
-            className="ops-optimize flow-button"
-            disabled={optimizing}
-            onClick={() => void optimize()}
+      <section className="control-stat-strip" aria-label="Live quick-commerce statistics">
+        {[
+          {
+            label: 'Active orders',
+            value: activeOrders ?? 0,
+            delta: `${number.format(pendingOrders ?? 0)} awaiting`,
+            tone: 'dark',
+          },
+          {
+            label: 'Delivered',
+            value: kpi?.delivered_order_count ?? 0,
+            delta: kpi?.on_time_delivery_percent == null
+              ? 'SLA pending'
+              : `${number.format(kpi.on_time_delivery_percent)}% on time`,
+            tone: 'light',
+          },
+          {
+            label: 'Riders moving',
+            value: busyRiders ?? 0,
+            delta: `${number.format(availableRiders ?? 0)} available`,
+            tone: 'light',
+          },
+          {
+            label: 'Avg. delivery',
+            value:
+              kpi?.average_delivery_time_seconds == null
+                ? '—'
+                : `${number.format(kpi.average_delivery_time_seconds / 60)}m`,
+            delta: `${number.format(kpi?.delayed_order_count ?? 0)} delayed`,
+            tone: 'light',
+          },
+        ].map((card) => (
+          <motion.article
+            className="control-stat-card"
+            data-tone={card.tone}
+            key={card.label}
+            initial={reduce ? false : { opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reduce ? 0 : 0.42 }}
           >
-            <span className="flow-button-label">
-              {optimizing ? 'Optimizing…' : 'Optimize dispatch'}
-            </span>
-            <span className="flow-button-arrow" aria-hidden="true">
-              <ArrowRight size={15} />
-            </span>
-          </button>
-        </div>
-      </div>
-
-      <OverviewMetrics data={data} previous={snapshot?.previousData} />
-
-      {!snapshot && (
-        <DataState
-          kind="loading"
-          compact
-          title="Connecting to operations data"
-          description="Live KPIs and activity will appear when the service responds."
-        />
-      )}
-      {snapshot?.error && (
-        <DataState
-          kind="error"
-          compact
-          title={
-            data
-              ? 'Showing the last available snapshot'
-              : 'Current operations data is unavailable'
-          }
-          description={
-            data
-              ? `The latest refresh failed. ${requestErrorDescription(snapshot.error, 'dashboard data')}`
-              : requestErrorDescription(snapshot.error, 'dashboard data')
-          }
-        />
-      )}
-
-      <FleetUtilization data={data} />
-
-      <section className="ops-chart-section" aria-label="Order analytics">
-        <OrderTrend />
-      </section>
-
-      <section className="ops-analytics-grid" aria-label="Fleet analytics">
-        <DemandHeatmap />
-        <FleetDistribution data={data} />
-      </section>
-
-      <section className="ops-operations" aria-labelledby="operations-title">
-        <div className="ops-section-heading">
-          <div>
-            <span className="ops-eyebrow">FULFILLMENT</span>
-            <h2 id="operations-title">Operations</h2>
-            <p>Recent orders, store capacity and dispatch decisions.</p>
-          </div>
-        </div>
-        <div className="overview-operations-grid">
-          <div
-            role="tabpanel"
-            id="overview-table-panel"
-            aria-labelledby={`overview-tab-${tab}`}
-            tabIndex={0}
-          >
-            <AnimatePresence mode="wait" initial={false}>
-              <motion.div
-                key={tab}
-                initial={reduce ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduce ? undefined : { opacity: 0, y: -4 }}
-                transition={{ duration: reduce ? 0 : 0.2 }}
-              >
-                {tab === 'Orders' && <OrdersTable />}
-                {tab === 'Stores' && <StoresTable />}
-                {tab === 'Dispatch' && (
-                  <DispatchResults
-                    plan={plan}
-                    pending={optimizing}
-                    error={dispatchError}
-                  />
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-          <aside className="overview-operations-aside">
-            <div className="overview-map">
-              <LiveMap />
+            <div>
+              <span>{card.label}</span>
+              <strong>{typeof card.value === 'number' ? number.format(card.value) : card.value}</strong>
             </div>
-            <ApiHealth description="Database, cache and routing providers" />
-          </aside>
-        </div>
+            <small>{card.delta}</small>
+          </motion.article>
+        ))}
       </section>
 
+      <main className="control-room-grid" aria-label="Live operations control room">
+        <section className="control-room-map" aria-label="Operations map">
+          <LiveMap runId={activeRun?.id ?? null} />
+        </section>
+
+        <aside className="control-room-side">
+          <section className="control-panel" aria-label="Simulation control">
+            <div className="control-panel-header">
+              <div>
+                <span>SIMULATION CONTROL</span>
+                <h2>Autonomous dispatch</h2>
+              </div>
+              {activeRun && (
+                <strong className="control-run-mode">{activeRun.mode}</strong>
+              )}
+            </div>
+
+            {active ? (
+              <motion.button
+                type="button"
+                className="start-live-button stop-live-button"
+                disabled={stopping}
+                onClick={() => void stopSimulation()}
+              >
+                <Square size={16} fill="currentColor" aria-hidden="true" />
+                <span>{stopping ? 'Stopping simulation' : 'Stop simulation'}</span>
+              </motion.button>
+            ) : (
+              <motion.button
+                type="button"
+                className="start-live-button"
+                disabled={starting || stopping}
+                onClick={() => void startSimulation()}
+                whileTap={reduce || starting ? undefined : { scale: 0.985 }}
+              >
+                {starting
+                  ? <RefreshCw size={18} className="control-spin" aria-hidden="true" />
+                  : <Play size={18} fill="currentColor" aria-hidden="true" />}
+                <span>{starting ? 'Initializing' : 'Start live simulation'}</span>
+              </motion.button>
+            )}
+
+            {activeRun && (
+              <div className="control-run-progress">
+                <div className="control-progress-meta">
+                  <span>{activeRun.scenario?.name ?? 'Live run'}</span>
+                  <strong>{number.format(activeRun.progress_percent)}%</strong>
+                </div>
+                <progress
+                  value={activeRun.progress_percent}
+                  max={100}
+                  aria-label="Simulation progress"
+                />
+                <div className="control-progress-details">
+                  <span>
+                    <strong>{activeRun.elapsed_seconds.toLocaleString('en-IN')}</strong>
+                    <small>simulated seconds</small>
+                  </span>
+                  <span>
+                    <strong>{kpi?.delivered_order_count ?? '—'}</strong>
+                    <small>delivered</small>
+                  </span>
+                </div>
+                <span className="control-run-id mono" title={activeRun.id}>
+                  RUN {activeRun.id.slice(0, 8)}
+                </span>
+              </div>
+            )}
+
+            {runError && (
+              <p className="control-run-error" role="alert">{runError}</p>
+            )}
+          </section>
+
+          <section className="control-event-feed" aria-label="Simulation events">
+            <div className="control-panel-header">
+              <div>
+                <span>LIVE TIMELINE</span>
+                <h2>Operational events</h2>
+              </div>
+              <Activity size={16} aria-hidden="true" />
+            </div>
+            {recentDisruptions.length === 0 ? (
+              <p className="control-feed-empty">
+                {activeRun
+                  ? 'No disruption events have been returned by the backend.'
+                  : 'Start a simulation to receive backend events.'}
+              </p>
+            ) : (
+              <ol>
+                {recentDisruptions.map((event) => (
+                  <li key={event.id}>
+                    <i aria-hidden="true" />
+                    <div>
+                      <strong>{event.disruption_type.replaceAll('_', ' ')}</strong>
+                      <p>{event.action_taken}</p>
+                      <time className="mono">{timestamp(event.occurred_at)}</time>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </section>
+
+          {activeRun?.dispatch_sample && (
+            <section className="control-dispatch" aria-label="Representative dispatch">
+              <span>REPRESENTATIVE DISPATCH</span>
+              <strong>
+                {activeRun.dispatch_sample.route.order_ids.length} orders ·{' '}
+                {activeRun.dispatch_sample.route.stops.length} stops
+              </strong>
+              {activeRun.dispatch_sample.decision_reasons[0] && (
+                <p>{activeRun.dispatch_sample.decision_reasons[0].message}</p>
+              )}
+            </section>
+          )}
+        </aside>
+      </main>
+      <section className="control-room-analytics" aria-label="Live operations analytics">
+        <article className="control-chart-card control-chart-deliveries">
+          <div className="control-chart-heading">
+            <div>
+              <span>DELIVERED ORDERS</span>
+              <h2>Delivery throughput</h2>
+            </div>
+            <strong>{number.format(kpi?.delivered_order_count ?? 0)}</strong>
+          </div>
+          <div className="control-chart-body">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={liveHistory} margin={{ top: 8, right: 4, bottom: 0, left: -22 }}>
+                <defs>
+                  <linearGradient id="deliveryFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#68a67d" stopOpacity={0.28} />
+                    <stop offset="100%" stopColor="#68a67d" stopOpacity={0.02} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="#edf0e9" vertical={false} />
+                <XAxis dataKey="elapsed" hide />
+                <YAxis tick={{ fill: '#9aa095', fontSize: 8 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 10,
+                    border: '1px solid #e4e7df',
+                    background: '#fff',
+                    fontSize: 10,
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="delivered"
+                  stroke="#4f8061"
+                  strokeWidth={2}
+                  fill="url(#deliveryFill)"
+                  isAnimationActive={!reduce}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </article>
+
+        <article
+          className="control-chart-card control-chart-fleet"
+          aria-label={`Fleet capacity: ${fleetParts.map(({ name, value }) => `${name} ${value}`).join(', ')}`}
+        >
+          <div className="control-chart-heading">
+            <div>
+              <span>RIDER FLEET</span>
+              <h2>Capacity split</h2>
+            </div>
+            <strong title="Busy riders as a share of the on-duty fleet">{fleetPercent == null ? '\u2014' : `${number.format(fleetPercent)}%`}</strong>
+          </div>
+          <div className="control-chart-body">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={fleetParts}
+                layout="vertical"
+                margin={{ top: 4, right: 12, bottom: 4, left: -18 }}
+              >
+                <XAxis type="number" domain={[0, Math.max(1, fleetTotal)]} hide />
+                <YAxis
+                  type="category"
+                  dataKey="name"
+                  width={58}
+                  tick={{ fill: '#747a70', fontSize: 9 }}
+                  axisLine={false}
+                  tickLine={false}
+                />
+                <Tooltip
+                  cursor={{ fill: '#f4f5f1' }}
+                  contentStyle={{
+                    borderRadius: 10,
+                    border: '1px solid #e4e7df',
+                    background: '#fff',
+                    fontSize: 10,
+                  }}
+                />
+                <Bar
+                  dataKey="value"
+                  radius={[0, 6, 6, 0]}
+                  isAnimationActive={!reduce}
+                  animationDuration={240}
+                >
+                  <LabelList dataKey="value" position="right" fill="#747a70" fontSize={10} />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </article>
+
+        <article className="control-chart-card control-chart-sla">
+          <div className="control-chart-heading">
+            <div>
+              <span>SLA PERFORMANCE</span>
+              <h2>On-time delivery</h2>
+            </div>
+          </div>
+          <div className="control-gauge">
+            <ResponsiveContainer width="100%" height="100%">
+              <RadialBarChart
+                cx="50%"
+                cy="58%"
+                innerRadius="62%"
+                outerRadius="92%"
+                startAngle={210}
+                endAngle={-30}
+                barSize={8}
+                data={[{ value: kpi?.on_time_delivery_percent ?? 0 }]}
+              >
+                <RadialBar dataKey="value" cornerRadius={8} fill="#68a67d" background />
+              </RadialBarChart>
+            </ResponsiveContainer>
+            <strong>{number.format(kpi?.on_time_delivery_percent ?? 0)}%</strong>
+          </div>
+        </article>
+
+        <article className="control-chart-card control-chart-eta">
+          <div className="control-chart-heading">
+            <div>
+              <span>ETA RELIABILITY</span>
+              <h2>Average delivery time</h2>
+            </div>
+            <strong>
+              {kpi?.average_delivery_time_seconds == null
+                ? '—'
+                : `${number.format(kpi.average_delivery_time_seconds / 60)} min`}
+            </strong>
+          </div>
+          <div className="control-chart-body">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={liveHistory} margin={{ top: 8, right: 4, bottom: 0, left: -22 }}>
+                <CartesianGrid stroke="#edf0e9" vertical={false} />
+                <XAxis dataKey="elapsed" hide />
+                <YAxis tick={{ fill: '#9aa095', fontSize: 8 }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: 10,
+                    border: '1px solid #e4e7df',
+                    background: '#fff',
+                    fontSize: 10,
+                  }}
+                />
+                <Line
+                  type="monotone"
+                  dataKey="eta"
+                  stroke="#b89a55"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={!reduce}
+                />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </article>
+      </section>
     </div>
   );
 }

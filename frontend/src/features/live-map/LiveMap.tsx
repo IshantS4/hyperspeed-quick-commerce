@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Grid3X3, MapPin } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { Activity, AlertTriangle, Grid3X3, MapPin } from 'lucide-react';
+import { ApiRequestError, apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
 import {
   DataState,
@@ -11,9 +11,18 @@ import {
   timestamp,
 } from '../../app/ui';
 import type { components } from '../../types/api';
-import { MapCanvas, type MapSelection, type Viewport } from './MapCanvas';
+import {
+  hasTomTomMapKey,
+  MapCanvas,
+  type MapCanvasStatus,
+  type MapSelection,
+  type Viewport,
+} from './MapCanvas';
 
-type MapData = components['schemas']['MapOperationsResponse'];
+import { markerIcons } from './markerIcons';
+
+type MapData = components['schemas']['MapOperationsResponse'] &
+  Pick<components['schemas']['SimulationOperationsResponse'], 'rider_road_legs' | 'service_areas'>;
 type Order = components['schemas']['Order'];
 
 export function filterMapByZone(
@@ -21,14 +30,17 @@ export function filterMapByZone(
   zone: string,
 ): MapData | undefined {
   if (!data || !zone) return data;
-  const orders = data.orders.filter(
-    (order) => order.delivery_address_label === zone,
+  const area = data.service_areas?.find((serviceArea) => serviceArea.store_id === zone);
+  const areaOrders = new Set(area?.order_ids);
+  const orders = data.orders.filter((order) =>
+    area ? areaOrders.has(order.id) : order.delivery_address_label === zone,
   );
   const orderIds = new Set(orders.map((order) => order.id));
   const routes = data.routes.filter((route) =>
     route.order_ids.some((id) => orderIds.has(id)),
   );
   const storeIds = new Set([
+    area?.store_id,
     ...orders.map((order) => order.assigned_store_id),
     ...routes.map((route) => route.store_id),
   ]);
@@ -41,6 +53,7 @@ export function filterMapByZone(
     orders,
     routes,
     stores: data.stores.filter((store) => storeIds.has(store.id)),
+    service_areas: area ? [area] : data.service_areas,
     riders: data.riders.filter((rider) => riderIds.has(rider.id)),
     geo_grid_cells: data.geo_grid_cells.filter(
       (cell) =>
@@ -55,12 +68,14 @@ function MapInspection({
   selection,
   data,
   linkedOrder,
+  runId,
   close,
   open,
 }: {
   selection: MapSelection;
   data?: MapData;
   linkedOrder?: Order;
+  runId?: string | null;
   close: () => void;
   open: boolean;
 }) {
@@ -77,10 +92,11 @@ function MapInspection({
     selection.kind === 'rider'
       ? data?.riders.find((row) => row.id === selection.id)
       : undefined;
-  const cell =
-    selection.kind === 'cell'
-      ? data?.geo_grid_cells.find((row) => row.cell_id === selection.id)
-      : undefined;
+  const serviceArea = data?.service_areas?.find((area) => area.store_id === store?.id);
+  const orderArea = data?.service_areas?.find((area) =>
+    order ? area.order_ids?.includes(order.id) : false,
+  );
+  const orderStore = data?.stores.find((row) => row.id === orderArea?.store_id);
   const routes =
     data?.routes.filter(
       (route) =>
@@ -118,7 +134,7 @@ function MapInspection({
             {order?.order_code ??
               store?.name ??
               rider?.name ??
-              (cell ? 'Geo-Grid cell' : 'Route inspection')}
+              'Route inspection'}
           </strong>
           <p className="mono wrap">{selection.id}</p>
           {order && (
@@ -126,7 +142,10 @@ function MapInspection({
               <p>
                 {order.delivery_address_label} · <Status value={order.status} />
               </p>
-              <Link to={`/orders?order_id=${order.id}`}>Order details</Link>
+              {orderStore && <p>Service area store &middot; {orderStore.name}</p>}
+              <Link to={`/orders?order_id=${order.id}${runId ? `&run_id=${runId}` : ''}`}>
+                Order details
+              </Link>
             </>
           )}
           {rider && (
@@ -139,99 +158,112 @@ function MapInspection({
             <>
               <Status value={store.status} />{' '}
               <Link to={`/stores/${store.id}`}>Store inventory</Link>
+              {serviceArea && <p>{serviceArea.order_ids?.length ?? 0} active orders in this area</p>}
             </>
           )}
-          {cell && (
-            <p className="mono">
-              {cell.cell_size_meters} m · {cell.store_ids.length} stores ·{' '}
-              {cell.rider_ids.length} riders · {cell.order_ids.length} orders
-            </p>
-          )}
         </div>
-        {!cell && (
-          <>
-            <section>
-              <h3>Decision reasons</h3>
-              {riderId && !assignments ? (
-                <p className="muted">Loading decision reasons…</p>
-              ) : assignments?.error ? (
-                <DataState
-                  kind="error"
-                  compact
-                  title="Assignment details unavailable"
-                  description={requestErrorDescription(
-                    assignments.error,
-                    'assignment details',
-                  )}
-                />
-              ) : active.every(
-                  (assignment) => assignment.decision_reasons.length === 0,
-                ) ? (
-                <p className="muted">No active assignment reasons available.</p>
-              ) : (
-                active.map((assignment) => (
-                  <ul className="reason-list" key={assignment.route_plan_id}>
-                    {assignment.decision_reasons.map((reason, index) => (
-                      <li key={`${reason.code}-${index}`}>
-                        <span className="mono">{reason.code}</span>
-                        <p>{reason.message}</p>
-                      </li>
-                    ))}
-                  </ul>
-                ))
-              )}
-            </section>
-            <section>
-              <h3>Route stops</h3>
-              {routes.length === 0 && (
-                <p className="muted">
-                  No route stops in the current map snapshot.
-                </p>
-              )}
-              {routes.map((route) => (
-                <div key={route.id} className="route-detail">
-                  <div>
-                    <Status value={route.routing_mode} />{' '}
-                    <span className="mono">
-                      {(route.total_distance_meters / 1000).toFixed(2)} km
-                    </span>
-                  </div>
-                  <ol className="stop-list">
-                    {[...route.stops]
-                      .sort((a, b) => a.sequence - b.sequence)
-                      .map((stop) => (
-                        <li key={stop.sequence}>
-                          <span className="mono">{stop.sequence}</span>
-                          <Status value={stop.stop_type} />
-                          <Link
-                            className="mono"
-                            to={`/orders?order_id=${stop.order_id}`}
-                          >
-                            {stop.order_id.slice(0, 8)}
-                          </Link>
-                          <time
-                            className="mono"
-                            dateTime={stop.estimated_arrival_at}
-                          >
-                            {timestamp(stop.estimated_arrival_at)}
-                          </time>
-                        </li>
-                      ))}
-                  </ol>
-                </div>
+      <section>
+        <h3>Decision reasons</h3>
+        {riderId && !assignments ? (
+          <p className="muted">Loading decision reasons…</p>
+        ) : assignments?.error ? (
+          <DataState
+            kind="error"
+            compact
+            title="Assignment details unavailable"
+            description={requestErrorDescription(
+              assignments.error,
+              'assignment details',
+            )}
+          />
+        ) : active.every(
+            (assignment) => assignment.decision_reasons.length === 0,
+          ) ? (
+          <p className="muted">No active assignment reasons available.</p>
+        ) : (
+          active.map((assignment) => (
+            <ul className="reason-list" key={assignment.route_plan_id}>
+              {assignment.decision_reasons.map((reason, index) => (
+                <li key={`${reason.code}-${index}`}>
+                  <span className="mono">{reason.code}</span>
+                  <p>{reason.message}</p>
+                </li>
               ))}
-            </section>
-          </>
+            </ul>
+          ))
         )}
+      </section>
+      <section>
+        <h3>Route stops</h3>
+        {routes.length === 0 && (
+          <p className="muted">
+            No route stops in the current map snapshot.
+          </p>
+        )}
+        {routes.map((route) => (
+          <div key={route.id} className="route-detail">
+            <div>
+              <Status value={route.routing_mode} />{' '}
+              <span className="mono">
+                {(route.total_distance_meters / 1000).toFixed(2)} km
+              </span>
+            </div>
+            <ol className="stop-list">
+              {[...route.stops]
+                .sort((a, b) => a.sequence - b.sequence)
+                .map((stop) => (
+                  <li key={stop.sequence}>
+                    <span className="mono">{stop.sequence}</span>
+                    <Status value={stop.stop_type} />
+                    <Link
+                      className="mono"
+                      to={`/orders?order_id=${stop.order_id}${runId ? `&run_id=${runId}` : ''}`}
+                    >
+                      {stop.order_id.slice(0, 8)}
+                    </Link>
+                    <time
+                      className="mono"
+                      dateTime={stop.estimated_arrival_at}
+                    >
+                      {timestamp(stop.estimated_arrival_at)}
+                    </time>
+                  </li>
+                ))}
+            </ol>
+          </div>
+        ))}
+      </section>
       </div>
     </Overlay>
   );
 }
 
-export function LiveMap({ orderId = null }: { orderId?: string | null }) {
+export function LiveMap({
+  orderId = null,
+  runId: requestedRunId,
+}: {
+  orderId?: string | null;
+  runId?: string | null;
+}) {
+  const discoverRun = requestedRunId === undefined && !orderId;
+  const loadCurrentRun = useCallback(async (signal: AbortSignal) => {
+    if (!discoverRun) return undefined;
+    const { data } = await apiClient.GET('/api/v1/simulations', {
+      params: { query: { status: 'running', page_size: 1 } },
+      signal,
+    });
+    return data?.items[0]?.id ?? null;
+  }, [discoverRun]);
+  const currentRun = useSnapshot('simulation', loadCurrentRun, discoverRun ? 4000 : undefined);
+  const runId = requestedRunId ?? currentRun?.data ?? null;
   const [viewport, setViewport] = useState<Viewport>();
-  const [grid, setGrid] = useState(false);
+  const [grid, setGrid] = useState(true);
   const [zone, setZone] = useState('');
+  const [trafficFlow, setTrafficFlow] = useState(true);
+  const [trafficIncidents, setTrafficIncidents] = useState(false);
+  const [mapStatus, setMapStatus] = useState<MapCanvasStatus>(
+    hasTomTomMapKey ? 'loading' : 'missing-key',
+  );
   const [selection, setSelection] = useState<MapSelection | undefined>(
     orderId ? { kind: 'order', id: orderId } : undefined,
   );
@@ -253,46 +285,78 @@ export function LiveMap({ orderId = null }: { orderId?: string | null }) {
       ),
     [],
   );
+  const updateMapStatus = useCallback(
+    (status: MapCanvasStatus) => setMapStatus(status),
+    [],
+  );
   const load = useCallback(
-    async (signal: AbortSignal) =>
-      viewport
-        ? (
-            await apiClient.GET('/api/v1/map/operations', {
-              params: { query: viewport },
+    async (signal: AbortSignal): Promise<{ data: MapData; roadPlayback: boolean } | undefined> => {
+      if (runId) {
+        try {
+          const { data } = await apiClient.GET(
+            '/api/v1/simulations/{run_id}/operations',
+            {
+              params: { path: { run_id: runId } },
               signal,
-            })
-          ).data
-        : undefined,
-    [viewport],
+            },
+          );
+          if (data) return { data, roadPlayback: true };
+        } catch (error) {
+          if (!(error instanceof ApiRequestError) || error.status !== 404) throw error;
+          // An ephemeral run snapshot can be missing while the live map remains available.
+        }
+      }
+      if (!viewport) return undefined;
+      const { data } = await apiClient.GET('/api/v1/map/operations', {
+        params: { query: viewport },
+        signal,
+      });
+      return data ? { data, roadPlayback: false } : undefined;
+    },
+    [runId, viewport],
   );
-  const loadOrder = useCallback(
-    async (signal: AbortSignal) =>
-      orderId
-        ? (
-            await apiClient.GET('/api/v1/orders/{order_id}', {
-              params: { path: { order_id: orderId } },
-              signal,
-            })
-          ).data
-        : undefined,
-    [orderId],
+  const loadOrder = useCallback(async (signal: AbortSignal) => {
+    if (!orderId) return undefined;
+    if (runId) {
+      const { data } = await apiClient.GET('/api/v1/simulations/{run_id}/orders', {
+        params: { path: { run_id: runId }, query: { order_id: orderId, page_size: 1 } },
+        signal,
+      });
+      return data?.items[0];
+    }
+    const { data } = await apiClient.GET('/api/v1/orders/{order_id}', {
+      params: { path: { order_id: orderId } },
+      signal,
+    });
+    return data;
+  }, [orderId, runId]);
+  const snapshot = useSnapshot('map', load, runId ? 250 : undefined);
+  const linkedOrder = useSnapshot(
+    runId ? 'simulation' : 'orders', loadOrder, orderId && runId ? 1_000 : undefined,
   );
-  const snapshot = useSnapshot('map', load);
-  const linkedOrder = useSnapshot('orders', loadOrder);
-  const zones = useMemo(
-    () =>
-      [
-        ...new Set(
-          snapshot?.data?.orders.map((order) => order.delivery_address_label),
-        ),
-      ].sort(),
-    [snapshot?.data],
-  );
+  const lastSnapshot = useRef<{ runId: string | null; snapshot: NonNullable<typeof snapshot>['data'] }>(undefined);
+  if (snapshot?.data) lastSnapshot.current = { runId, snapshot: snapshot.data };
+  const visibleSnapshot = snapshot?.data ??
+    (lastSnapshot.current?.runId === runId ? lastSnapshot.current.snapshot : undefined);
+  const mapSnapshot = visibleSnapshot?.data;
+  const roadPlayback = visibleSnapshot?.roadPlayback ?? false;
+  const areas = mapSnapshot?.service_areas;
+  const zones = useMemo(() => {
+    if (mapSnapshot?.service_areas?.length) {
+      return mapSnapshot.service_areas.flatMap((area) => {
+        const store = mapSnapshot.stores.find((row) => row.id === area.store_id);
+        return store ? [{ id: store.id, label: store.name }] : [];
+      });
+    }
+    return [...new Set(mapSnapshot?.orders.map((order) => order.delivery_address_label))]
+      .sort()
+      .map((label) => ({ id: label, label }));
+  }, [mapSnapshot]);
+  const visibleZone = zones.some(({ id }) => id === zone) ? zone : '';
   const data = useMemo(
-    () => filterMapByZone(snapshot?.data, zone),
-    [snapshot?.data, zone],
+    () => filterMapByZone(mapSnapshot, visibleZone),
+    [mapSnapshot, visibleZone],
   );
-  const cellSize = snapshot?.data?.geo_grid_cells[0]?.cell_size_meters;
 
   return (
     <section className="panel map-workspace" aria-label="Live map">
@@ -305,53 +369,97 @@ export function LiveMap({ orderId = null }: { orderId?: string | null }) {
           <label>
             Zone{' '}
             <select
-              value={zone}
+              value={visibleZone}
               onChange={(event) => setZone(event.target.value)}
             >
               <option value="">All zones</option>
-              {zone && !zones.includes(zone) && <option>{zone}</option>}
-              {zones.map((value) => (
-                <option key={value}>{value}</option>
+              {zones.map(({ id, label }) => (
+                <option key={id} value={id}>{label}</option>
               ))}
             </select>
           </label>
           <button
             className="grid-toggle"
-            aria-pressed={grid}
+            aria-pressed={Boolean(areas?.length && grid)}
+            disabled={!areas?.length}
             onClick={() => setGrid((value) => !value)}
           >
-            <Grid3X3 size={16} /> Geo-Grid{' '}
-            {cellSize && <span className="mono">{cellSize} m</span>}
+            <Grid3X3 size={16} /> Geo-Grid
+          </button>
+          <button
+            className="traffic-toggle"
+            aria-label="Toggle TomTom traffic flow"
+            aria-pressed={trafficFlow}
+            disabled={!hasTomTomMapKey || mapStatus !== 'ready'}
+            onClick={() => setTrafficFlow((value) => !value)}
+            title="Live road speed and congestion"
+          >
+            <Activity size={15} />
+            <span>Traffic flow</span>
+          </button>
+          <button
+            className="traffic-toggle"
+            aria-label="Toggle TomTom traffic incidents"
+            aria-pressed={trafficIncidents}
+            disabled={!hasTomTomMapKey || mapStatus !== 'ready'}
+            onClick={() => setTrafficIncidents((value) => !value)}
+            title="Live road incidents and closures"
+          >
+            <AlertTriangle size={15} />
+            <span>Incidents</span>
           </button>
         </div>
       </div>
       <MapCanvas
         data={data}
         grid={grid}
+        roadPlayback={roadPlayback}
         focus={linkedOrder?.data?.customer_location}
+        trafficFlow={trafficFlow}
+        trafficIncidents={trafficIncidents}
         onSelect={select}
         onViewport={updateViewport}
+        onStatus={updateMapStatus}
       />
       <div className="map-footer">
         <div className="legend">
           <span>
-            <i className="legend-store" /> Stores
+            <img src={markerIcons.store} alt="" /> Dark stores
           </span>
           <span>
-            <i className="legend-rider" /> Riders
+            <img src={markerIcons.rider} alt="" /> Riders
           </span>
           <span>
-            <i className="legend-order" /> Active orders
+            <img src={markerIcons.order} alt="" /> Active orders
           </span>
           <span>
-            <i className="legend-route" /> Route stops
+            <i className="legend-route" /> {roadPlayback ? 'Current road leg' : 'Route'}
+          </span>
+          <span>
+            <i className="legend-flow" /> Traffic flow
+          </span>
+          <span>
+            <i className="legend-incident" /> Incidents
           </span>
         </div>
+        <span
+          className="map-note"
+          title="Road geometry is included when the selected routing provider supplies it."
+        >
+          {roadPlayback
+            ? mapSnapshot?.orders.length ? 'Moving riders follow verified road routes.' : 'No active orders right now.'
+            : 'Road routes use backend geometry; synthetic routes remain clearly approximate.'}
+        </span>
+        {!!areas?.length && (
+          <a className="map-note" href="https://www.openstreetmap.org/copyright">
+            Boundaries &copy; OpenStreetMap contributors
+          </a>
+        )}
         <span className="mono muted">
-          {snapshot?.data ? timestamp(snapshot.data.last_updated_at) : '—'}
+          {mapSnapshot ? timestamp(mapSnapshot.last_updated_at) : '—'}
         </span>
       </div>
-      {(!snapshot || !viewport) && (
+      {mapStatus === 'loading' && (!snapshot || !viewport) && (
         <DataState
           kind="loading"
           title="Loading live operations"
@@ -380,16 +488,19 @@ export function LiveMap({ orderId = null }: { orderId?: string | null }) {
           data.riders.length +
           data.orders.length +
           data.routes.length ===
-          0 &&           <DataState
+          0 && (
+          <DataState
             kind="empty"
             title="No operations in this view"
             description="Try another zone or check back when activity resumes."
-          />}
+          />
+        )}
       {selection && (
         <MapInspection
           selection={selection}
           data={data}
           linkedOrder={linkedOrder?.data}
+          runId={roadPlayback || orderId ? runId : null}
           close={() => setInspectionOpen(false)}
           open={inspectionOpen}
         />

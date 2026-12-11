@@ -557,8 +557,8 @@ progress::-moz-progress-bar {
   height: 64dvh;
   min-height: 330px;
 }
-.map-canvas.leaflet-container,
 .map-canvas {
+  width: 100%;
   height: 100%;
   background-color: #0d1420;
   background-image:
@@ -566,63 +566,47 @@ progress::-moz-progress-bar {
     linear-gradient(90deg, #1d2a40 1px, transparent 1px);
   background-size: 38px 38px;
 }
-.map-panel .leaflet-tile-pane {
-  filter: brightness(0.72) saturate(0.62);
+.map-preview,
+.map-preview-markers {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
 }
-.map-panel[data-tiles='offline'] .leaflet-tile-pane {
-  visibility: hidden;
+
+.map-preview-error {
+  max-width: min(360px, calc(100% - 24px));
 }
-.map-panel .leaflet-bar,
-.map-panel .leaflet-control-attribution,
-.map-panel .leaflet-control-scale-line {
-  box-shadow: none;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  background: var(--panel);
-  color: var(--text);
-  text-shadow: none;
-}
-.map-panel .leaflet-bar a {
-  background: var(--panel);
-  color: var(--text);
-  border-color: var(--line);
-}
-.map-panel .leaflet-control-attribution a {
-  color: #a5bff6;
-}
-.tile-status {
-  z-index: 999;
+
+.map-status {
+  z-index: 3;
   position: absolute;
   top: 9px;
   left: 9px;
 }
-.map-pin {
-  border: 2px solid var(--canvas);
-  border-radius: 50%;
+.map-canvas-state {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgb(10 15 13 / 0.82);
+  backdrop-filter: blur(7px);
 }
-.map-pin-store,
-.legend-store {
-  background: #e4b96c;
-}
-.map-pin-rider,
-.legend-rider {
-  background: #56c49a;
-}
-.map-pin-order,
-.legend-order {
-  background: #40d6a1;
-}
-.map-pin-store {
-  border-radius: 4px;
-}
-.map-pin-order {
-  border-radius: 4px;
-  rotate: 45deg;
+.map-canvas-state .data-state {
+  width: min(100%, 560px);
 }
 .map-actions button[aria-pressed='true'] {
-  border-color: var(--violet);
-  color: #c4b5fd;
-  background: #251a3a;
+  border-color: #376b54;
+  color: #77e4b6;
+  background: #1a3025;
+}
+.map-actions button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
 }
 .map-footer,
 .legend {
@@ -642,6 +626,10 @@ progress::-moz-progress-bar {
   align-items: center;
   gap: 5px;
 }
+.legend img {
+  width: 18px;
+  height: 18px;
+}
 .legend i {
   width: 8px;
   height: 8px;
@@ -650,8 +638,36 @@ progress::-moz-progress-bar {
 .legend .legend-route {
   width: 14px;
   height: 0;
-  border-top: 2px dashed #40d6a1;
+  border-top: 2px dashed #69e4b4;
   border-radius: 0;
+}
+.legend .legend-flow {
+  width: 15px;
+  height: 3px;
+  background: linear-gradient(90deg, #54c893, #eac45b, #ee735f);
+}
+.legend .legend-incident {
+  border-radius: 50%;
+  background: #ee735f;
+}
+.map-note {
+  color: var(--muted);
+  font-size: 10px;
+}
+.map-alert {
+  position: absolute;
+  z-index: 3;
+  top: 44px;
+  left: 9px;
+  max-width: min(460px, calc(100% - 18px));
+  padding: 7px 10px;
+  border: 1px solid rgb(228 185 108 / 0.35);
+  border-radius: 9px;
+  background: rgb(28 29 24 / 0.92);
+  color: #f0d7a5;
+  font-size: 11px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.2);
+  backdrop-filter: blur(10px);
 }
 
 .overlay {
@@ -1123,7 +1139,11 @@ progress::-moz-progress-bar {
 
 body {
   background:
-    radial-gradient(circle at 82% 10%, rgb(91 111 245 / 0.035), transparent 24rem),
+    radial-gradient(
+      circle at 82% 10%,
+      rgb(91 111 245 / 0.035),
+      transparent 24rem
+    ),
     var(--canvas);
 }
 
@@ -1415,7 +1435,11 @@ th {
 
 .overview-banner-shade {
   background:
-    radial-gradient(circle at 82% 30%, rgb(99 114 232 / 0.32), transparent 22rem),
+    radial-gradient(
+      circle at 82% 30%,
+      rgb(99 114 232 / 0.32),
+      transparent 22rem
+    ),
     linear-gradient(100deg, rgb(23 26 33 / 0.98), rgb(23 26 33 / 0.78));
 }
 
@@ -1461,7 +1485,6 @@ th {
   color: #687184;
 }
 
-.map-canvas.leaflet-container,
 .map-canvas {
   background: #eef1f4;
   background-image:
@@ -1475,10 +1498,7 @@ th {
   box-shadow: var(--shadow-sm);
 }
 
-.map-panel .leaflet-bar,
-.map-panel .leaflet-control-attribution,
-.map-panel .leaflet-control-scale-line,
-.map-panel .leaflet-bar a {
+.map-panel .maplibregl-ctrl-group {
   border-color: var(--line);
   background: var(--panel);
   color: var(--text);
@@ -1642,7 +1662,9 @@ th {
   border: 1px solid var(--line);
   border-radius: 16px;
   background: #ffffff;
-  box-shadow: 0 2px 5px rgb(30 38 53 / 0.025), 0 11px 26px rgb(30 38 53 / 0.035);
+  box-shadow:
+    0 2px 5px rgb(30 38 53 / 0.025),
+    0 11px 26px rgb(30 38 53 / 0.035);
   transition:
     box-shadow 220ms ease,
     border-color 220ms ease;
@@ -1655,7 +1677,11 @@ th {
 .overview-metric[data-tone='ink'] {
   border-color: #262a32;
   background:
-    radial-gradient(circle at 100% 0%, rgb(111 124 199 / 0.2), transparent 9rem),
+    radial-gradient(
+      circle at 100% 0%,
+      rgb(111 124 199 / 0.2),
+      transparent 9rem
+    ),
     linear-gradient(135deg, #191c23, #242832);
   color: #ffffff;
 }
@@ -1902,7 +1928,11 @@ th {
   border: 1px solid #252a33;
   border-radius: 17px;
   background:
-    radial-gradient(ellipse at 100% 0%, rgb(90 104 163 / 0.28), transparent 17rem),
+    radial-gradient(
+      ellipse at 100% 0%,
+      rgb(90 104 163 / 0.28),
+      transparent 17rem
+    ),
     linear-gradient(145deg, #171a20 0%, #22262f 100%);
   box-shadow: 0 14px 32px rgb(24 28 37 / 0.13);
   color: #ffffff;
