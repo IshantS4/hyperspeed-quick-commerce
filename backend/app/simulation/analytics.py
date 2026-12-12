@@ -53,6 +53,8 @@ def build_run_activity(
     stores: Iterable[Store | StoreResponse],
     stock_out_counts: dict[UUID, int],
     alerts: Iterable[SimulationDispatchAlert],
+    *,
+    started_at: datetime = SIMULATION_START,
 ) -> SimulationRunActivity:
     duration = scenario.simulation_day_seconds
     width = ceil(duration / ACTIVITY_BUCKET_COUNT)
@@ -71,7 +73,7 @@ def build_run_activity(
     reassigned_ids = {alert.order_id for alert in alert_rows if alert.kind == "order_reassigned"}
 
     def bucket(when: datetime) -> int:
-        seconds = int((when - SIMULATION_START).total_seconds())
+        seconds = int((when - started_at).total_seconds())
         return max(0, min(seconds // width, len(activity) - 1))
 
     for order in orders:

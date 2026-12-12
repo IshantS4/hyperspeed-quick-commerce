@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
@@ -91,8 +92,10 @@ def run_response(
     )
 
 
-def disruption_history(session: Session, run_id: UUID) -> list[schemas.DisruptionEvent]:
-    return [
+def disruption_history(
+    session: Session, run_id: UUID, started_at: datetime | None = None
+) -> list[schemas.DisruptionEvent]:
+    events = [
         disruption_response(row)
         for row in session.scalars(
             select(models.DisruptionEvent)
@@ -100,6 +103,14 @@ def disruption_history(session: Session, run_id: UUID) -> list[schemas.Disruptio
             .order_by(models.DisruptionEvent.starts_at_seconds, models.DisruptionEvent.id)
         )
     ]
+    if started_at:
+        shift = started_at - timestamp(0)
+        for event in events:
+            if event.occurred_at == timestamp(event.starts_at_seconds):
+                event.occurred_at += shift
+                for entry in event.adaptations:
+                    entry.occurred_at += shift
+    return events
 
 
 def create_run(
@@ -163,7 +174,9 @@ def list_runs(
 def get_run(session: Session, run_id: UUID) -> schemas.SimulationRun:
     run = read_run(session, run_id)
     return run_response(
-        run, latest_metrics(session, [run_id]).get(run_id), disruption_history(session, run_id)
+        run,
+        latest_metrics(session, [run_id]).get(run_id),
+        disruption_history(session, run_id, run.started_at),
     )
 
 
@@ -185,7 +198,9 @@ def stop_run(session: Session, run_id: UUID) -> schemas.SimulationRun:
         )
         session.flush()
     return run_response(
-        run, latest_metrics(session, [run_id]).get(run_id), disruption_history(session, run_id)
+        run,
+        latest_metrics(session, [run_id]).get(run_id),
+        disruption_history(session, run_id, run.started_at),
     )
 
 
@@ -223,7 +238,7 @@ def inject(
     event = models.DisruptionEvent(
         **config.model_dump(),
         run_id=run_id,
-        occurred_at=timestamp(config.starts_at_seconds),
+        occurred_at=timestamp(config.starts_at_seconds, run.started_at or run.created_at),
         trigger="live",
         action_taken=QUEUED_ACTION,
         adaptations=[],

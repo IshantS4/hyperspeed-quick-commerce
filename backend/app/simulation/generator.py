@@ -24,12 +24,19 @@ from app.schemas.simulation import (
 
 from .service_areas import (
     DISTINCT_ASSORTMENTS_ALGORITHM_VERSION,
+    EXPANDED_STOCK_ALGORITHM_VERSION,
     SERVICE_AREA_ALGORITHM_VERSION,
     SPREAD_ORDERS_ALGORITHM_VERSIONS,
     owning_store,
     scenario_service_areas,
 )
-from .simulation_2_catalog import RIDER_NAMES, STORE_ASSORTMENT_EXCLUSIONS
+from .simulation_2_catalog import (
+    MANGO_SKU,
+    MILK_SKU,
+    PRODUCT_NAMES,
+    RIDER_NAMES,
+    STORE_ASSORTMENT_EXCLUSIONS,
+)
 
 DAY_SECONDS = 86_400
 SIMULATION_START = datetime(2026, 12, 5, 18, 30, tzinfo=UTC)
@@ -128,9 +135,7 @@ def create_scenario(
         else request.random_seed
     )
     simulation_2 = request.preset == "simulation_2"
-    algorithm_version = (
-        DISTINCT_ASSORTMENTS_ALGORITHM_VERSION if simulation_2 else ALGORITHM_VERSION
-    )
+    algorithm_version = EXPANDED_STOCK_ALGORITHM_VERSION if simulation_2 else ALGORITHM_VERSION
     entity_prefix = "simulation-2/" if simulation_2 else ""
     if simulation_2:
         request = request.model_copy(
@@ -139,7 +144,7 @@ def create_scenario(
                 "store_count": 3,
                 "rider_count": 6,
                 "orders_per_day": 240,
-                "sku_count": 12,
+                "sku_count": len(PRODUCT_NAMES),
                 "scenario_duration_hours": 2,
                 "demand_profile": [
                     DemandWindow(starts_at_seconds=0, ends_at_seconds=7200, demand_multiplier=1)
@@ -170,7 +175,9 @@ def create_scenario(
     radius = min(1350, settings.local_road_radius_meters / 3)
     stores = []
     skus = sku_ids(sku_count)
-    initial_stock = max(8, ceil(daily_orders * 3 / (store_count * sku_count)))
+    initial_stock = (
+        4 if simulation_2 else max(8, ceil(daily_orders * 3 / (store_count * sku_count)))
+    )
     for index in range(store_count):
         angle = 2 * pi * index / store_count
         location = (
@@ -183,7 +190,8 @@ def create_scenario(
             for sku in STORE_ASSORTMENT_EXCLUSIONS[index]:
                 del inventory[sku]
             if index == 0:
-                inventory[skus[-1]] = 0
+                inventory[MANGO_SKU] = 0
+                inventory[MILK_SKU] = 1
         stores.append(
             SimulationStore(
                 store_id=entity_id(seed, f"{entity_prefix}store/{index}"),
@@ -298,8 +306,11 @@ class ScenarioInput:
 
 
 class ScenarioGenerator:
-    def __init__(self, scenario: SimulationScenario) -> None:
+    def __init__(
+        self, scenario: SimulationScenario, started_at: datetime = SIMULATION_START
+    ) -> None:
         self.scenario = scenario
+        self.started_at = started_at
         self.config = scenario.optimization_config
         self.skus = sku_ids(scenario.sku_count)
         self.grid = GeoGridIndex(self.config.geo_grid_cell_size_meters)
@@ -356,7 +367,7 @@ class ScenarioGenerator:
         }
         riders = {}
         for index, spec in enumerate(scenario.riders):
-            start = SIMULATION_START + timedelta(seconds=spec.shift_starts_at_seconds)
+            start = self.started_at + timedelta(seconds=spec.shift_starts_at_seconds)
             riders[spec.rider_id] = Rider(
                 id=spec.rider_id,
                 rider_code=f"SIM-R{index + 1:03}",
@@ -474,10 +485,11 @@ class ScenarioGenerator:
         recurring_skus = (
             [
                 sku
-                for sku in self.skus[:-1]
+                for sku in self.skus
+                if sku != MANGO_SKU
                 if all(sku in store.inventory for store in self.scenario.stores)
             ]
-            if version == DISTINCT_ASSORTMENTS_ALGORITHM_VERSION
+            if version in (DISTINCT_ASSORTMENTS_ALGORITHM_VERSION, EXPANDED_STOCK_ALGORITHM_VERSION)
             else self.skus[:-1]
         )
         locations = (
@@ -490,7 +502,16 @@ class ScenarioGenerator:
                 x, y = project(self.scenario.stores[store_index].location)
                 location = unproject(x + rng.randrange(-180, 181), y + rng.randrange(-180, 181))
             order = self.make_orders(rng, f"simulation-2/{index}", [offset], [location])[0]
-            sku = self.skus[-1] if index == 0 else recurring_skus[index % len(recurring_skus)]
+            if version == EXPANDED_STOCK_ALGORITHM_VERSION:
+                if index == 0:
+                    sku = MANGO_SKU
+                elif index in (1, 2):
+                    # The second milk order tests a stockout created by the first sale.
+                    sku = MILK_SKU
+                else:
+                    sku = recurring_skus[(index + 8) % len(recurring_skus)]
+            else:
+                sku = self.skus[-1] if index == 0 else recurring_skus[index % len(recurring_skus)]
             order.items = [OrderItem(sku_id=sku, quantity=1)]
             order.priority = OrderPriority.URGENT
             orders.append(order)
@@ -502,7 +523,7 @@ class ScenarioGenerator:
         orders = []
         for index, offset in enumerate(times):
             location = rng.choice(locations)
-            placed = SIMULATION_START + timedelta(seconds=offset)
+            placed = self.started_at + timedelta(seconds=offset)
             count = rng.randint(1, min(3, len(self.skus)))
             basket: dict[str, int] = {}
             for sku in rng.choices(self.skus, weights=self.weights, k=count):

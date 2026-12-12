@@ -22,6 +22,9 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
   const simulationStores = simulation?.data?.stores;
   const storeInventory = simulation?.data?.store_inventory;
   const stock = inventoryStoreId ? storeInventory?.[inventoryStoreId] : undefined;
+  const stockRows = Object.entries(stock ?? {});
+  const outOfStock = stockRows.filter(([, quantity]) => quantity === 0).length;
+  const stockUpdatedAt = simulation?.data?.last_updated_at;
   const inventoryStore = simulationStores?.find((store) => store.id === inventoryStoreId);
   const showSimulationInventory = Boolean(storeInventory && Object.keys(storeInventory).length);
   const isSimulation = Boolean(linkedRunId || simulationStores);
@@ -195,7 +198,7 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
                   {showSimulationInventory && (
                     <td>
                       <button type="button" className="entity-link" onClick={() => setInventoryStoreId(store.id)}>
-                        View stock
+                        View stock ({Object.keys(storeInventory?.[store.id] ?? {}).length} SKUs)
                       </button>
                     </td>
                   )}
@@ -242,11 +245,17 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
         title={inventoryStore ? `${inventoryStore.name} inventory` : 'Store inventory'}
       >
         {stock && (
-          <div className="table-scroll">
-            <table aria-label="Simulation store stock">
+          <>
+            <div className="detail-summary">
+              <span><strong>{stockRows.length}</strong> SKUs</span>
+              <span><strong>{outOfStock}</strong> out of stock</span>
+              {stockUpdatedAt && <time dateTime={stockUpdatedAt}>Updated {timestamp(stockUpdatedAt)} IST</time>}
+            </div>
+            <div className="table-scroll">
+              <table aria-label="Simulation store stock">
               <thead><tr><th>Product</th><th>Available</th><th>Stock</th></tr></thead>
               <tbody>
-                {Object.entries(stock).map(([sku, quantity]) => (
+                {stockRows.map(([sku, quantity]) => (
                   <tr key={sku}>
                     <td title={sku}>{simulation?.data?.sku_names?.[sku] ?? sku}</td>
                     <td className="mono">{quantity}</td>
@@ -254,8 +263,9 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </>
         )}
       </Overlay>
     </div>

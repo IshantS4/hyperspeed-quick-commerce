@@ -472,14 +472,16 @@ function bindInteractions(
       const rider = data?.riders.find((item) => item.id === id);
       if (!rider) return '';
       const route = data?.routes.find((item) => item.rider_id === id);
+      const activeOrders = data?.orders.filter((order) => order.assigned_rider_id === id) ?? [];
       const eta = route?.stops
         .filter((stop) => stop.stop_type === 'delivery')
         .map((stop) => new Date(stop.estimated_arrival_at).getTime())
         .filter((time) => Number.isFinite(time))
         .sort((a, b) => a - b)[0];
-      const etaMinutes = eta
-        ? Math.max(0, Math.ceil((eta - Date.now()) / 60_000))
-        : null;
+      const remaining = rider.is_simulated && data?.data_mode === 'simulation'
+        ? Math.min(...activeOrders.flatMap((order) => order.eta_seconds == null ? [] : [order.eta_seconds]))
+        : eta == null ? Infinity : (eta - Date.now()) / 1_000;
+      const etaMinutes = Number.isFinite(remaining) ? Math.max(0, Math.ceil(remaining / 60)) : null;
       return `<div class="rider-hover-card"><div class="rider-hover-heading"><div><b>${escapeHtml(rider.name)}</b><span>${escapeHtml(rider.rider_code)}</span></div><i>${escapeHtml(rider.status.replaceAll('_', ' '))}</i></div><div class="rider-hover-stats"><span><small>ACTIVE ORDERS</small><strong>${rider.current_order_count}</strong></span><span><small>NEXT DELIVERY</small><strong>${etaMinutes === null ? '—' : `${etaMinutes} min`}</strong></span></div></div>`;
     }
     if (kind === 'order') {

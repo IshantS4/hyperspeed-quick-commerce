@@ -11,6 +11,18 @@ PRODUCT_NAMES = {
     "SKU-010": "Tender Coconut Water (300 mL)",
     "SKU-011": "Fresh Paneer (200 g)",
     "SKU-012": "Alphonso Mangoes (1 kg)",
+    "SKU-013": "Rolled Oats (500 g)",
+    "SKU-014": "Fresh Strawberries (250 g)",
+    "SKU-015": "Multigrain Atta (1 kg)",
+    "SKU-016": "Green Moong Dal (500 g)",
+    "SKU-017": "Fresh Spinach (250 g)",
+    "SKU-018": "Greek Yogurt (180 g)",
+    "SKU-019": "Roasted Peanuts (200 g)",
+    "SKU-020": "Orange Juice (1 L)",
+    "SKU-021": "Tomatoes (500 g)",
+    "SKU-022": "Baby Potatoes (500 g)",
+    "SKU-023": "Ginger (100 g)",
+    "SKU-024": "Dark Chocolate (80 g)",
 }
 
 # Synthetic checkout prices in INR. Used only for modeled sales in Simulation 2.
@@ -27,7 +39,22 @@ PRODUCT_PRICES_INR = {
     "SKU-010": 55,
     "SKU-011": 99,
     "SKU-012": 349,
+    "SKU-013": 129,
+    "SKU-014": 159,
+    "SKU-015": 88,
+    "SKU-016": 95,
+    "SKU-017": 32,
+    "SKU-018": 75,
+    "SKU-019": 68,
+    "SKU-020": 142,
+    "SKU-021": 35,
+    "SKU-022": 37,
+    "SKU-023": 25,
+    "SKU-024": 110,
 }
+
+MILK_SKU = "SKU-001"
+MANGO_SKU = "SKU-012"
 
 STORE_ASSORTMENT_EXCLUSIONS = (
     ("SKU-009", "SKU-010"),

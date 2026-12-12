@@ -1,4 +1,5 @@
-from datetime import datetime
+from collections import Counter
+from datetime import datetime, timedelta
 from itertools import combinations
 from time import monotonic, sleep
 from uuid import UUID, uuid4
@@ -66,6 +67,12 @@ def test_paired_runs_history_metrics_and_comparison(client, db_engine):
     assert before["dispatch_sample"]["route"]["order_ids"]
     assert len(after["disruptions"]) == 4
     assert all(event["adaptations"] for event in after["disruptions"])
+    started_at = datetime.fromisoformat(after["started_at"])
+    assert all(
+        datetime.fromisoformat(event["occurred_at"])
+        == started_at + timedelta(seconds=event["starts_at_seconds"])
+        for event in after["disruptions"]
+    )
     metrics = client.get(f"{RUNS}/{optimized_id}/metrics", params={"page_size": 100}).json()
     assert metrics["total"] == len(metrics["items"]) > 1
     assert metrics["items"][-1] == after["kpi_summary"]
@@ -298,7 +305,9 @@ def test_stopping_a_run_preserves_its_partial_results_and_halts_the_clock(client
         final = client.get(url).json()
         saved = final["kpi_summary"]
         assert final["elapsed_seconds"] == stopped["elapsed_seconds"]
-        stopped_at = timestamp(final["elapsed_seconds"])
+        stopped_at = timestamp(
+            final["elapsed_seconds"], datetime.fromisoformat(final["started_at"])
+        )
         if saved and datetime.fromisoformat(saved["recorded_at"]) == stopped_at:
             break
         sleep(0.04)
@@ -320,6 +329,7 @@ def test_simulation_2_fulfills_twenty_orders_and_exposes_both_alert_streams(clie
     url = f"{RUNS}/{run_id}"
     complete = wait_for_status(client, run_id, "completed")
     assert complete["scenario"]["preset"] == "simulation_2"
+    assert complete["scenario"]["sku_count"] == 24
     assert complete["kpi_summary"]["delivered_order_count"] == 20
     deadline = monotonic() + 5
     while monotonic() < deadline:
@@ -333,7 +343,8 @@ def test_simulation_2_fulfills_twenty_orders_and_exposes_both_alert_streams(clie
     assert len(snapshot["service_areas"]) == len(snapshot["stores"]) == 3
     assortments = [set(stock) for stock in snapshot["store_inventory"].values()]
     assert len({frozenset(skus) for skus in assortments}) == 3
-    assert len(set.intersection(*assortments)) == 9
+    assert {len(skus) for skus in assortments} == {22}
+    assert len(set.intersection(*assortments)) == 21
     assert (
         snapshot["sku_names"]["SKU-012"]
         == orders["sku_names"]["SKU-012"]
@@ -342,6 +353,25 @@ def test_simulation_2_fulfills_twenty_orders_and_exposes_both_alert_streams(clie
     assert set(orders["rider_names"].values()) == {rider["name"] for rider in snapshot["riders"]}
     assert len(orders["rider_names"]) == 6
     assert "Kavya Reddy" in orders["rider_names"].values()
+    started_at = datetime.fromisoformat(complete["started_at"])
+    assert min(datetime.fromisoformat(order["placed_at"]) for order in orders["items"]) == (
+        started_at + timedelta(seconds=15)
+    )
+    assert all(
+        datetime.fromisoformat(rider["on_shift_since"]) == started_at
+        for rider in snapshot["riders"]
+    )
+    sold: Counter[tuple[str, str]] = Counter()
+    for order in orders["items"]:
+        for item in order["items"]:
+            sold[order["assigned_store_id"], item["sku_id"]] += item["quantity"]
+    for store in complete["scenario"]["stores"]:
+        store_id = store["store_id"]
+        assert any(assigned == store_id for assigned, _ in sold)
+        assert snapshot["store_inventory"][store_id] == {
+            sku: initial_quantity - sold[store_id, sku]
+            for sku, initial_quantity in store["inventory"].items()
+        }
     areas = [SimulationServiceArea.model_validate(area) for area in snapshot["service_areas"]]
     addresses = {area.store_id: [] for area in areas}
     for order in orders["items"]:
@@ -375,6 +405,17 @@ def test_simulation_2_fulfills_twenty_orders_and_exposes_both_alert_streams(clie
             "is_carried": True,
         }
     ]
+    milk_alert = next(
+        entry
+        for entry in alerts
+        if any(item["sku_id"] == "SKU-001" for item in entry["stock_shortfalls"])
+    )
+    assert milk_alert["reason"] == "insufficient_stock"
+    assert milk_alert["stock_shortfalls"][0]["available_quantity"] == 0
+    assert snapshot["store_inventory"][milk_alert["store_id"]]["SKU-001"] == 0
+    assert milk_alert["store_id"] != milk_alert["assigned_store_id"]
+    earliest_alert = min(datetime.fromisoformat(entry["occurred_at"]) for entry in alerts)
+    assert earliest_alert >= started_at
     overload = next(
         alert for alert in snapshot["dispatch_alerts"] if alert["kind"] == "rider_overload"
     )

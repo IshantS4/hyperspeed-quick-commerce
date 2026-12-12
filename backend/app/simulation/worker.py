@@ -1,7 +1,7 @@
 import logging
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import lru_cache
 from threading import Event, RLock, Thread
 from time import monotonic
@@ -47,8 +47,8 @@ from app.services.simulation import QUEUED_ACTION, read_scenario
 
 from .analytics import build_run_activity
 from .demand_map import demand_cells
-from .engine import PREVIEW_LIMIT, WORKING, SimulationEngine, timestamp
-from .generator import SUPPORTED_ALGORITHM_VERSIONS
+from .engine import PREVIEW_LIMIT, WORKING, SimulationEngine
+from .generator import SUPPORTED_ALGORITHM_VERSIONS, sku_ids
 from .simulation_2_catalog import PRODUCT_NAMES
 
 LOGGER = logging.getLogger(__name__)
@@ -107,6 +107,7 @@ class SimulationWorker:
             operations.stores,
             orders.stock_out_counts,
             orders.dispatch_alerts,
+            started_at=orders.simulation_time - timedelta(seconds=operations.elapsed_seconds),
         )
 
     def request_stop(self, run_id: UUID) -> None:
@@ -219,7 +220,9 @@ class SimulationWorker:
                 scenario.algorithm_version.split("/", 1)[0] not in SUPPORTED_ALGORITHM_VERSIONS
             ):
                 raise ValueError("Unsupported scenario snapshot")
-            engine = SimulationEngine(scenario, run_id, run.mode)
+            engine = SimulationEngine(
+                scenario, run_id, run.mode, started_at=run.started_at or run.created_at
+            )
         with httpx.Client(timeout=2.0) as client:
 
             @lru_cache(maxsize=1024)
@@ -383,6 +386,7 @@ class SimulationWorker:
                 for store_id, stock in engine.available_stock().items()
             },
             engine.overflow.alerts if engine.overflow else (),
+            started_at=engine.started_at,
         )
         report.demand_cells = demand_cells(engine.grid, engine.demand_counts)
         return report.model_dump(mode="json")
@@ -432,7 +436,7 @@ class SimulationWorker:
         order_rows = []
         if closed_orders is None:
             closed_orders = {}
-        simulation_time = timestamp(engine.now)
+        simulation_time = engine.timestamp(engine.now)
         for order in engine.placed.values():
             if order.id in closed_orders:
                 order_rows.append(closed_orders[order.id])
@@ -486,7 +490,11 @@ class SimulationWorker:
         ]
         routes = [trip.dispatch.route for trip in engine.trips.values()]
         dispatch_alerts = list(engine.overflow.alerts) if engine.overflow else []
-        sku_names = PRODUCT_NAMES if engine.scenario.preset == "simulation_2" else {}
+        sku_names = (
+            {sku: PRODUCT_NAMES[sku] for sku in sku_ids(engine.scenario.sku_count)}
+            if engine.overflow
+            else {}
+        )
         current_stock = engine.available_stock()
         snapshot = SimulationOperationsResponse(
             run_id=engine.run_id,

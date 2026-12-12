@@ -60,8 +60,8 @@ PLANNING_PRIORITY = 4
 PREVIEW_LIMIT = 25
 
 
-def timestamp(offset: float) -> datetime:
-    return SIMULATION_START + timedelta(seconds=offset)
+def timestamp(offset: float, started_at: datetime = SIMULATION_START) -> datetime:
+    return started_at + timedelta(seconds=offset)
 
 
 def advance_order(order: Order, *statuses: OrderStatus) -> None:
@@ -98,6 +98,7 @@ class SimulationEngine:
         mode: DispatchMode,
         *,
         concurrent_orders: int | None = None,
+        started_at: datetime = SIMULATION_START,
     ) -> None:
         self.scenario = scenario
         self.run_id = run_id
@@ -108,7 +109,8 @@ class SimulationEngine:
             geo_grid_redis_enabled=False,
         )
         self.config = OptimizationConfig(self.settings, deterministic=True)
-        self.generator = ScenarioGenerator(scenario)
+        self.started_at = started_at
+        self.generator = ScenarioGenerator(scenario, started_at)
         self.data = self.generator.generate(concurrent_orders=concurrent_orders)
         self.duration = scenario.simulation_day_seconds
         self.now = 0.0
@@ -158,6 +160,9 @@ class SimulationEngine:
         self.schedule_orders(self.data.orders)
         self.push(0, PLANNING_PRIORITY, self.periodic)
 
+    def timestamp(self, offset: float) -> datetime:
+        return timestamp(offset, self.started_at)
+
     def push(self, at: float, priority: int, callback: Callable[[], None]) -> None:
         if at <= self.duration:
             heappush(self.events, (at, priority, next(self.sequence), callback))
@@ -180,7 +185,7 @@ class SimulationEngine:
     def schedule_orders(self, orders: list[Order]) -> None:
         for order in orders:
             self.push(
-                (order.placed_at - SIMULATION_START).total_seconds(),
+                (order.placed_at - self.started_at).total_seconds(),
                 ARRIVAL_PRIORITY,
                 lambda order=order: self.arrive(order),
             )
@@ -227,7 +232,9 @@ class SimulationEngine:
             return
         if (
             clock.shift_ended
-            or (rider.on_shift_since is not None and timestamp(self.now) < rider.on_shift_since)
+            or (
+                rider.on_shift_since is not None and self.timestamp(self.now) < rider.on_shift_since
+            )
             or any(rider.id in disruption.rider_ids for disruption in self.active.values())
         ):
             status = RiderStatus.OFFLINE
@@ -241,7 +248,7 @@ class SimulationEngine:
 
     def schedule_break(self, rider: Rider, start: float) -> None:
         due = start + self.settings.rider_max_work_before_break_seconds
-        rider.break_due_at = timestamp(due)
+        rider.break_due_at = self.timestamp(due)
         self.push(due, FLEET_PRIORITY, lambda: self.start_break(rider))
 
     def start_break(self, rider: Rider) -> None:
@@ -295,7 +302,7 @@ class SimulationEngine:
         started_at = utc_now()
         started = perf_counter()
         before = self.routing.route_calls, len(self.routing.cache), self.routing.provider_seconds
-        now = timestamp(self.now)
+        now = self.timestamp(self.now)
         expired_orders = [
             order_id for order_id, order in self.pending.items() if order.sla_deadline_at <= now
         ]
@@ -400,7 +407,7 @@ class SimulationEngine:
         guarded = self.safety_duration(rider, stops)
         if not rider_is_eligible(
             rider,
-            timestamp(self.now),
+            self.timestamp(self.now),
             self.settings,
             order_count=len(orders),
             expected_work_seconds=ceil(guarded),
@@ -494,7 +501,7 @@ class SimulationEngine:
         else:
             order = self.placed[stop.order_id]
             advance_order(order, OrderStatus.DELIVERED)
-            order.delivered_at = timestamp(self.now)
+            order.delivered_at = self.timestamp(self.now)
             self.completed_distance += trip.distance_since_delivery
             trip.distance_since_delivery = 0
             rider.current_order_count -= 1
@@ -529,7 +536,7 @@ class SimulationEngine:
                     trip.multiplier = new_multiplier
                     self.schedule_stage(trip)
             updated = {
-                stop.order_id: timestamp(at)
+                stop.order_id: self.timestamp(at)
                 for stop, at in trip.projected_stops(
                     self.now,
                     self.routing,
@@ -547,7 +554,7 @@ class SimulationEngine:
             for eta in trip.dispatch.eta_predictions:
                 if eta.order_id in changed:
                     eta.predicted_eta_at = updated[eta.order_id]
-                    eta.calculated_at = timestamp(self.now)
+                    eta.calculated_at = self.timestamp(self.now)
                     eta.eta_seconds = (eta.predicted_eta_at - eta.calculated_at).total_seconds()
             if changed:
                 route = trip.dispatch.route
@@ -572,7 +579,7 @@ class SimulationEngine:
             run_id=self.run_id,
             trigger=trigger,
             action_taken="Queued for application.",
-            occurred_at=timestamp(event.starts_at_seconds),
+            occurred_at=self.timestamp(event.starts_at_seconds),
             adaptations=[],
         )
         self.push(
@@ -663,7 +670,7 @@ class SimulationEngine:
             record.action_taken = action
         record.adaptations.append(
             DisruptionAdaptation(
-                occurred_at=timestamp(self.now),
+                occurred_at=self.timestamp(self.now),
                 action_taken=action,
                 affected_order_ids=(orders or [])[:PREVIEW_LIMIT],
                 affected_route_plan_ids=(routes or [])[:PREVIEW_LIMIT],
@@ -684,7 +691,7 @@ class SimulationEngine:
             trip.remaining_distance_at(self.now) for trip in self.trips.values() if trip.moving
         )
         return calculate_kpis(
-            at=timestamp(self.now),
+            at=self.timestamp(self.now),
             orders=self.placed.values(),
             first_etas=self.first_etas,
             completed_distance_meters=self.completed_distance,

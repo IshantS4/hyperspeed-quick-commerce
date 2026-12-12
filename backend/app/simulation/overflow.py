@@ -70,7 +70,10 @@ class OverflowDispatch:
                 rejected = store_rejections(store, coverage, store.current_load)
                 if rejected:
                     if store.id == preferred.id:
-                        preferred_reason = BLOCK_REASONS.get(rejected[0].code, "store_unavailable")
+                        code = rejected[0].code
+                        if code == "STORE_LOAD_LIMIT" and coverage < 1:
+                            code = "INSUFFICIENT_STOCK"
+                        preferred_reason = BLOCK_REASONS.get(code, "store_unavailable")
                         if preferred_reason == "insufficient_stock":
                             shortfalls = [
                                 SimulationStockShortfall(
