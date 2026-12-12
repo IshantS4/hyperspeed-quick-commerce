@@ -1,0 +1,121 @@
+.saved-benchmarks,
+.replay-config {
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  padding: 22px;
+  min-width: 0;
+  --run-accent: #006981;
+  --run-good: #06734c;
+}
+[data-theme='dark'] .saved-benchmarks,
+.replay-config[data-theme='dark'] {
+  --run-accent: #67e8f9;
+  --run-good: #6ee7b7;
+}
+.saved-benchmarks header,
+.replay-config header,
+.run-tags,
+.run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.saved-benchmarks header,
+.replay-config header {
+  justify-content: space-between;
+  margin-bottom: 15px;
+}
+.saved-benchmarks h2,
+.replay-config h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.saved-benchmarks article {
+  display: grid;
+  grid-template-columns: minmax(210px, 1fr) auto auto;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.saved-benchmarks small {
+  display: block;
+  font-size: 13px;
+  color: var(--secondary);
+  margin-top: 5px;
+}
+.run-tags span {
+  font-size: 12px;
+  font-weight: 700;
+  border-radius: 16px;
+  padding: 5px 10px;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  text-transform: capitalize;
+}
+.run-tags [data-state='completed'] {
+  color: var(--run-good);
+}
+.run-tags [data-policy='optimized'],
+.saved-benchmarks a {
+  color: var(--run-accent);
+}
+.workspace[data-theme] .run-actions button,
+.replay-config button {
+  min-height: 38px;
+  color: var(--text);
+  background: var(--control-bg);
+  border: 1px solid var(--control-edge);
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.workspace[data-theme] .run-actions button:first-child,
+.workspace[data-theme] .run-actions button:enabled:hover,
+.replay-config button:hover {
+  color: var(--run-accent);
+  border-color: currentColor;
+}
+.replay-config {
+  --text: #152337;
+  --panel: #fff;
+  --line: #cbd5e1;
+  --control-bg: #eef4fc;
+  --control-edge: #64748b;
+  position: fixed;
+  width: min(750px, 94vw);
+  margin: auto;
+  max-height: 90dvh;
+}
+.replay-config[data-theme='dark'] {
+  --text: #f1f5f9;
+  --panel: #131a2a;
+  --line: #40506a;
+  --control-bg: #1e293b;
+  --control-edge: #8191a8;
+}
+.replay-config::backdrop {
+  background: #030912b8;
+}
+.replay-config pre {
+  max-height: 58dvh;
+  overflow: auto;
+  background: var(--control-bg);
+  color: var(--text);
+  padding: 16px;
+  line-height: 1.6;
+  font-size: 14px;
+  border-radius: 12px;
+}
+@media (max-width: 1180px) {
+  .saved-benchmarks article {
+    grid-template-columns: 1fr;
+  }
+  .run-actions {
+    gap: 6px;
+  }
+}

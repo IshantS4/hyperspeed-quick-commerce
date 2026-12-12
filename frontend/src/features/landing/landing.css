@@ -1,0 +1,224 @@
+.workspace:has(.gateway) {
+  background: #f5f8fc;
+}
+.workspace[data-theme='dark']:has(.gateway) {
+  background:
+    radial-gradient(ellipse at 50% 0%, #19203b, transparent 64%), #0b0f1a;
+}
+.gateway {
+  --ink: #111a31;
+  --sub: #485671;
+  --surface: #fff;
+  --edge: #d6dfea;
+  --cyan: #006878;
+  --violet: #6542b9;
+  --red: #b73b4e;
+  --ok: #076947;
+  position: relative;
+  width: min(1180px, 92%);
+  margin: auto;
+  padding: clamp(28px, 5vh, 68px) 0 36px;
+  color: var(--ink);
+  text-align: center;
+}
+[data-theme='dark'] .gateway {
+  --ink: #f6f8ff;
+  --sub: #bcc8de;
+  --surface: #131a2a;
+  --edge: #2c3851;
+  --cyan: #60e6f6;
+  --violet: #b69bff;
+  --red: #ff8994;
+  --ok: #67e4bb;
+}
+.gateway-health,
+.gateway-proof header span {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--cyan);
+}
+.gateway-health {
+  color: var(--sub);
+  border: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-radius: 30px;
+  padding: 5px 13px;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.gateway-health:before {
+  content: '';
+  height: 7px;
+  width: 7px;
+  background: currentColor;
+  border-radius: 50%;
+}
+.gateway-health[data-online='true'] {
+  color: var(--ok);
+}
+.gateway h1 {
+  margin: 20px auto 14px;
+  font-size: clamp(36px, 4.05vw, 56px);
+  line-height: 1.1;
+  letter-spacing: -0.052em;
+  font-weight: 750;
+  text-wrap: balance;
+  color: inherit;
+}
+.gateway p {
+  margin: 0;
+  color: var(--sub);
+  line-height: 1.55;
+  font-size: 15px;
+}
+.gateway > p {
+  max-width: 810px;
+  margin: auto;
+  font-size: 18px;
+  text-wrap: balance;
+}
+.gateway-actions,
+.gateway-empty,
+.gateway-proof header,
+.gateway h2,
+.gateway a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gateway-actions {
+  justify-content: center;
+  margin: 26px auto clamp(32px, 5vh, 56px);
+  flex-wrap: wrap;
+}
+.gateway a {
+  justify-content: center;
+  padding: 0 22px;
+  min-height: 48px;
+  background: #ffd166;
+  border-radius: 11px;
+  color: #181520;
+  font-weight: 700;
+  font-size: 16px;
+  text-decoration: none;
+}
+.gateway-actions a + a,
+.gateway-empty a {
+  background: transparent;
+  color: var(--cyan);
+  border: 1px solid var(--cyan);
+}
+.gateway a:hover {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cyan) 30%, transparent);
+}
+.gateway-policies,
+.gateway-metrics {
+  display: grid;
+  gap: 16px;
+  text-align: left;
+  grid-template-columns: 2fr 3fr;
+}
+.gateway article,
+.gateway-empty,
+.gateway-proof > p {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 20px 24px;
+}
+.gateway h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 680;
+  letter-spacing: -0.025em;
+  color: inherit;
+}
+.gateway-policies article {
+  border-top: 3px solid var(--red);
+}
+.gateway-policies svg {
+  color: var(--red);
+}
+.gateway-policies article + article {
+  border-top-color: var(--violet);
+  background: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--violet) 10%, var(--surface)),
+    var(--surface)
+  );
+}
+.gateway-policies article + article svg {
+  color: var(--violet);
+}
+.gateway-policies p {
+  margin-top: 10px;
+  font-size: 16px;
+  text-wrap: balance;
+}
+.gateway-proof {
+  margin-top: clamp(26px, 4vh, 48px);
+}
+.gateway-proof header,
+.gateway-empty {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.gateway-proof header {
+  margin-bottom: 14px;
+}
+.gateway-metrics {
+  grid-template-columns: repeat(4, 1fr);
+}
+.gateway-metrics h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: inherit;
+}
+.gateway-metrics strong {
+  display: block;
+  margin: 5px 0;
+  font-size: 30px;
+  color: var(--cyan);
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 850px) {
+  .gateway-policies {
+    grid-template-columns: 1fr;
+  }
+  .gateway-metrics {
+    grid-template-columns: 1fr 1fr;
+  }
+  .gateway article {
+    padding: 16px;
+  }
+  .gateway > p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 520px) {
+  .gateway-metrics {
+    grid-template-columns: 1fr;
+  }
+  .gateway a {
+    width: 100%;
+    font-size: 15px;
+  }
+}
+
+.gateway-counts {
+  display: flex;
+  gap: 8px 24px;
+  flex-wrap: wrap;
+  justify-content: center;
+  padding-top: 12px;
+}
+.gateway-metrics small {
+  color: var(--sub);
+  font-size: 13px;
+}

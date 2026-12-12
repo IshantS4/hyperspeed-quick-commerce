@@ -1,17 +1,45 @@
+import {
+  formatOrderLabel,
+  formatEtaDisplay,
+  formatSkuName,
+} from '../../utils/displayLabels';
 import { useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, Plus, Trash2 } from 'lucide-react';
 import { apiClient, ApiRequestError } from '../../api/client';
 import { invalidate } from '../../api/operationsFeed';
-import {
-  Overlay,
-  Status,
-  requestErrorDescription,
-  timestamp,
-} from '../../app/ui';
+import { Overlay, Status, requestErrorDescription } from '../../app/ui';
 import type { components } from '../../types/api';
 
 type OrderResult = components['schemas']['OrderCreateResponse'];
 type Priority = components['schemas']['OrderPriority'];
+
+function ProductField({ id }: { id: number }) {
+  const [custom, setCustom] = useState(false);
+  return (
+    <div>
+      <label>
+        Product
+        <select
+          name={custom ? undefined : `sku-${id}`}
+          onChange={(event) => setCustom(event.target.value === 'custom')}
+        >
+          {['SKU-MILK-1L', 'SKU-BREAD-01'].map((code) => (
+            <option key={code} value={code} title={code}>
+              {formatSkuName(code)}
+            </option>
+          ))}
+          <option value="custom">Enter product code</option>
+        </select>
+      </label>
+      {custom && (
+        <label>
+          Product code
+          <input name={`sku-${id}`} required />
+        </label>
+      )}
+    </div>
+  );
+}
 
 export function PlaceOrder({
   open,
@@ -75,15 +103,21 @@ export function PlaceOrder({
       {result ? (
         <div className="dialog-content">
           <p>
-            Created <strong className="mono">{result.order.order_code}</strong>{' '}
+            Created{' '}
+            <strong title={result.order.order_code}>
+              {formatOrderLabel(result.order.id)}
+            </strong>{' '}
             <Status value={result.is_simulated ? 'simulation' : 'live'} />
           </p>
           <p>
             Customer ETA <Status value={result.eta_status} />
           </p>
           <p className="mono">
-            {timestamp(
+            {formatEtaDisplay(
               result.eta?.predicted_eta_at ?? result.order.predicted_eta_at,
+              result.order.status,
+              undefined,
+              result.order,
             )}
           </p>
           <button
@@ -147,9 +181,7 @@ export function PlaceOrder({
             <legend>Order items</legend>
             {items.map((id) => (
               <div className="form-row" key={id}>
-                <label>
-                  SKU <input className="mono" name={`sku-${id}`} required />
-                </label>
+                <ProductField id={id} />
                 <label>
                   Quantity{' '}
                   <input
@@ -187,9 +219,12 @@ export function PlaceOrder({
             <div className="error" role="alert">
               <p>{requestErrorDescription(error.message, 'order placement')}</p>
               {error instanceof ApiRequestError && error.apiError && (
-                <small className="mono">
-                  {error.apiError.code} · {error.apiError.request_id}
-                </small>
+                <details>
+                  <summary>Request details</summary>
+                  <small className="mono">
+                    {error.apiError.code} · {error.apiError.request_id}
+                  </small>
+                </details>
               )}
             </div>
           )}

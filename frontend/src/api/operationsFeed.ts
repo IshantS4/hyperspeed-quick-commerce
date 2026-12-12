@@ -27,6 +27,22 @@ const listeners: Record<Topic, Set<() => void>> = {
   simulation: new Set(),
 };
 
+const runListeners = new Map<string, Set<() => void>>();
+
+export function subscribeRun(runId: string, listener: () => void) {
+  const group = runListeners.get(runId) ?? new Set();
+  group.add(listener);
+  runListeners.set(runId, group);
+  return () => {
+    group.delete(listener);
+    if (!group.size) runListeners.delete(runId);
+  };
+}
+
+export function invalidateRun(runId: string) {
+  runListeners.get(runId)?.forEach((listener) => listener());
+}
+
 function subscribeStatus(listener: () => void) {
   statusListeners.add(listener);
   return () => {
@@ -67,6 +83,7 @@ export async function loadSummary(signal: AbortSignal): Promise<Summary> {
 
 export function startFeed() {
   const dirty = new Set<Topic>();
+  const dirtyRuns = new Set<string>();
   const session = new AbortController();
   let flush: ReturnType<typeof setTimeout> | undefined;
   let latestRead = 0;
@@ -98,6 +115,8 @@ export function startFeed() {
     topics.forEach((topic) => dirty.add(topic));
     flush ??= setTimeout(() => {
       invalidate(...dirty);
+      dirtyRuns.forEach(invalidateRun);
+      dirtyRuns.clear();
       if (dirty.has('summary')) refreshStatus();
       dirty.clear();
       flush = undefined;
@@ -117,11 +136,24 @@ export function startFeed() {
     onState: (connection) => updateStatus({ connection }),
     async resync(signal) {
       await readStatus(signal);
-      if (!signal.aborted)
-        invalidate('map', 'orders', 'stores', 'riders', 'summary');
+      if (!signal.aborted) {
+        invalidate(
+          'map',
+          'orders',
+          'stores',
+          'riders',
+          'summary',
+          'simulation',
+        );
+        runListeners.forEach((_, id) => invalidateRun(id));
+      }
     },
-    onEvent({ event }) {
-      if (event.startsWith('simulation.')) schedule('simulation');
+    onEvent({ event, data }) {
+      if (event.startsWith('simulation.')) {
+        if (typeof data.run_id === 'string' && runListeners.has(data.run_id))
+          dirtyRuns.add(data.run_id);
+        schedule('simulation');
+      }
       if (event === 'rider.location_updated') {
         schedule('map', 'riders');
       } else if (event.startsWith('rider.')) {
@@ -151,6 +183,7 @@ export function useSnapshot<T>(
   topic: Topic,
   load: (signal: AbortSignal) => Promise<T | undefined>,
   pollMilliseconds?: number,
+  runId?: string,
 ) {
   const [snapshot, setSnapshot] = useState<{
     load: typeof load;
@@ -196,7 +229,8 @@ export function useSnapshot<T>(
     const listener = () => {
       void refresh();
     };
-    listeners[topic].add(listener);
+    const unsubscribe = runId ? subscribeRun(runId, listener) : undefined;
+    if (!runId) listeners[topic].add(listener);
     listener();
     const poll =
       pollMilliseconds === undefined
@@ -205,9 +239,10 @@ export function useSnapshot<T>(
     return () => {
       session.abort();
       clearInterval(poll);
+      unsubscribe?.();
       listeners[topic].delete(listener);
     };
-  }, [topic, load, pollMilliseconds]);
+  }, [topic, load, pollMilliseconds, runId]);
 
   return current;
 }

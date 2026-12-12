@@ -1,3 +1,4 @@
+import {formatOrderLabel,formatRiderLabel,formatStoreName,formatZoneLabel} from '../../utils/displayLabels';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, AlertTriangle, Grid3X3, MapPin } from 'lucide-react';
@@ -130,19 +131,15 @@ function MapInspection({
     <Overlay title="Map inspection" open={open} close={close} drawer>
       <div className="dialog-content stack">
         <div>
-          <strong>
-            {order?.order_code ??
-              store?.name ??
-              rider?.name ??
-              'Route inspection'}
+          <strong title={selection.id}>
+            {order ? formatOrderLabel(order.id) : store ? formatStoreName(store.store_code,store.name) : rider ? formatRiderLabel(rider.id,rider.name) : 'Route inspection'}
           </strong>
-          <p className="mono wrap">{selection.id}</p>
           {order && (
             <>
               <p>
-                {order.delivery_address_label} · <Status value={order.status} />
+                {formatZoneLabel(order.delivery_address_label)} · <Status value={order.status} />
               </p>
-              {orderStore && <p>Service area store &middot; {orderStore.name}</p>}
+              {orderStore && <p>Service area store &middot; {formatStoreName(orderStore.store_code,orderStore.name)}</p>}
               <Link to={`/orders?order_id=${order.id}${runId ? `&run_id=${runId}` : ''}`}>
                 Order details
               </Link>
@@ -185,8 +182,7 @@ function MapInspection({
             <ul className="reason-list" key={assignment.route_plan_id}>
               {assignment.decision_reasons.map((reason, index) => (
                 <li key={`${reason.code}-${index}`}>
-                  <span className="mono">{reason.code}</span>
-                  <p>{reason.message}</p>
+                  <p title={reason.code}>{reason.message}</p>
                 </li>
               ))}
             </ul>
@@ -219,7 +215,7 @@ function MapInspection({
                       className="mono"
                       to={`/orders?order_id=${stop.order_id}${runId ? `&run_id=${runId}` : ''}`}
                     >
-                      {stop.order_id.slice(0, 8)}
+                      {formatOrderLabel(stop.order_id)}
                     </Link>
                     <time
                       className="mono"
@@ -345,12 +341,12 @@ export function LiveMap({
     if (mapSnapshot?.service_areas?.length) {
       return mapSnapshot.service_areas.flatMap((area) => {
         const store = mapSnapshot.stores.find((row) => row.id === area.store_id);
-        return store ? [{ id: store.id, label: store.name }] : [];
+        return store ? [{ id: store.id, label: formatStoreName(store.store_code,store.name) }] : [];
       });
     }
     return [...new Set(mapSnapshot?.orders.map((order) => order.delivery_address_label))]
       .sort()
-      .map((label) => ({ id: label, label }));
+      .map((label) => ({ id: label, label:formatZoneLabel(label) }));
   }, [mapSnapshot]);
   const visibleZone = zones.some(({ id }) => id === zone) ? zone : '';
   const data = useMemo(

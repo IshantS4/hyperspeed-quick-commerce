@@ -1,3 +1,4 @@
+import {formatOrderLabel,formatZoneLabel,formatEtaDisplay,formatStoreName,formatRiderLabel} from '../../utils/displayLabels';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, SlidersHorizontal } from 'lucide-react';
@@ -63,10 +64,10 @@ function Countdown({ order, simulationTime }: { order: Order; simulationTime?: s
   );
 }
 
-function EntityLink({ path, id }: { path: string; id: string | null }) {
+function EntityLink({ path, id, text }: { path: string; text:string; id: string | null }) {
   return id ? (
     <Link className="entity-link mono" to={path} title={id}>
-      {id.slice(0, 8)}
+      {text}
     </Link>
   ) : (
     '—'
@@ -111,13 +112,13 @@ export function OrdersTable({
             <tr key={order.id}>
               <td>
                 <Link
-                  className="entity-link mono"
+                  className="entity-link mono" title={order.order_code+" · "+order.id}
                   to={`/orders?order_id=${order.id}${runQuery}`}
                 >
-                  {order.order_code}
+                  {formatOrderLabel(order.id)}
                 </Link>
               </td>
-              <td>{order.delivery_address_label}</td>
+              <td title={order.delivery_address_label}>{formatZoneLabel(order.delivery_address_label)}</td>
               <td className="mono">
                 {order.items.reduce((sum, item) => sum + item.quantity, 0)}
               </td>
@@ -129,38 +130,38 @@ export function OrdersTable({
               </td>
               <td>
                 {runId ? (
-                  <span className="mono">{order.assigned_store_id?.slice(0, 8) ?? '\u2014'}</span>
+                  <span title={order.assigned_store_id??undefined}>{formatStoreName(order.assigned_store_id)}</span>
                 ) : (
                   <EntityLink
                     path={`/stores/${order.assigned_store_id}`}
-                    id={order.assigned_store_id}
+                    id={order.assigned_store_id} text={formatStoreName(order.assigned_store_id)}
                   />
                 )}
               </td>
               <td>
                 {runId ? (
-                  <span className="mono">{order.assigned_rider_id?.slice(0, 8) ?? '\u2014'}</span>
+                  <span title={order.assigned_rider_id??undefined}>{formatRiderLabel(order.assigned_rider_id)}</span>
                 ) : (
                   <EntityLink
                     path={`/riders/${order.assigned_rider_id}`}
-                    id={order.assigned_rider_id}
+                    id={order.assigned_rider_id} text={formatRiderLabel(order.assigned_rider_id)}
                   />
                 )}
               </td>
               <td>
                 <EntityLink
                   path={`/live-map?order_id=${order.id}${runQuery}`}
-                  id={order.batch_id}
+                  id={order.batch_id} text="View batch"
                 />
               </td>
               <td>
-                {order.predicted_eta_at ? (
-                  <time className="mono" dateTime={order.predicted_eta_at}>
-                    {timestamp(order.predicted_eta_at)}
-                  </time>
-                ) : (
-                  <Status value={order.eta_status} />
-                )}
+                <span data-status={order.eta_status} title={timestamp(order.predicted_eta_at)}>
+                   {formatEtaDisplay(
+                      order.predicted_eta_at ?? (order.eta_seconds == null ? null : order.eta_seconds / 60 + ' min'),
+                      order.status,
+                      simulationTime ? Date.parse(simulationTime) : Date.now(), order,
+                    )}
+                </span>
               </td>
               <td>
                 <Countdown order={order} simulationTime={simulationTime} />

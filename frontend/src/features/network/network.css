@@ -1,0 +1,201 @@
+.network-inspector {
+  width: min(100%, 1520px);
+  margin: auto;
+  padding: 26px clamp(16px, 4vw, 58px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  font-size: 14px;
+  color: var(--text);
+  --net-accent: #03677c;
+  --net-good: #066947;
+  --net-danger: #ad1537;
+}
+[data-theme='dark'] .network-inspector {
+  --net-accent: #67e8f9;
+  --net-good: #6ee7b7;
+  --net-danger: #fda4af;
+}
+.network-inspector header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.network-inspector :is(h1, h2) {
+  margin: 0;
+  letter-spacing: -0.03em;
+  font-size: 19px;
+}
+.network-inspector h1 {
+  font-size: clamp(24px, 2.2vw, 34px);
+}
+.network-inspector > header small {
+  color: var(--net-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.13em;
+  font-weight: 750;
+}
+.network-switch,
+.network-card,
+.network-summary > div,
+.workspace[data-theme] .network-inspector button {
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.network-switch {
+  padding: 5px;
+  display: flex;
+  gap: 4px;
+  border-radius: 26px;
+}
+.workspace[data-theme] .network-switch button {
+  border-radius: 22px;
+  padding: 10px 16px;
+  white-space: normal;
+  font-size: 14px;
+  min-height: 40px;
+}
+.workspace[data-theme]
+  .network-inspector
+  .network-locations
+  button[aria-pressed]:is([aria-pressed='true'], :hover) {
+  border-color: var(--net-accent);
+  background: color-mix(in srgb, var(--net-accent) 9%, var(--panel));
+  color: var(--net-accent);
+}
+.network-locations,
+.network-summary {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+.workspace[data-theme] .network-locations button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  text-align: left;
+  white-space: normal;
+  font-size: 16px;
+}
+.network-inspector [data-state] {
+  font-size: 12px;
+  font-weight: 750;
+  text-transform: capitalize;
+  display: inline-block;
+  justify-self: end;
+  padding: 4px 9px;
+  border-radius: 16px;
+  color: var(--net-accent);
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.network-inspector [data-state='open'],
+.network-inspector [data-state='available'] {
+  color: var(--net-good);
+}
+.workspace[data-theme] .network-inspector .network-card td.network-bad,
+.network-inspector
+  :is(.network-bad, [data-state='closed'], [data-state='expired']) {
+  color: var(--net-danger);
+  font-weight: 750;
+}
+.network-locations b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.workspace[data-theme] .network-locations button progress {
+  --accent: var(--net-accent);
+  max-width: none;
+  grid-column: 1/-1;
+  width: 100%;
+  height: 10px;
+  accent-color: var(--net-accent);
+}
+.network-summary {
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+}
+.network-summary > div,
+.network-card {
+  padding: 20px;
+  min-width: 0;
+}
+.network-summary strong {
+  display: block;
+  font-size: 28px;
+  margin-top: 5px;
+}
+.network-inspector :is(p, small) {
+  color: var(--secondary);
+  font-size: 14px;
+}
+.network-card header {
+  margin-bottom: 15px;
+}
+.network-card input {
+  max-width: 100%;
+  width: 275px;
+  min-height: 40px;
+  border-radius: 10px;
+  padding: 8px 12px;
+  background: var(--control-bg);
+  color: var(--text);
+  border: 1px solid var(--control-edge);
+}
+.network-card .table-scroll {
+  overflow: auto;
+  max-height: 60dvh;
+}
+.workspace .network-card table {
+  width: 100%;
+  min-width: 580px;
+}
+.workspace .network-card :is(td, th) {
+  text-align: left;
+  padding: 14px 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+.workspace .network-card th {
+  background: var(--panel);
+  position: sticky;
+  top: 0;
+  color: var(--secondary);
+}
+.network-card a {
+  color: var(--net-accent);
+  font-weight: bold;
+}
+@media (max-width: 650px) {
+  .network-card {
+    padding: 12px;
+  }
+  .workspace[data-theme] .network-switch button {
+    padding: 8px;
+  }
+}
+
+.workspace[data-theme] .network-card table thead th {
+  background: var(--panel);
+  color: var(--secondary);
+  font-size: 13px;
+  letter-spacing: 0.035em;
+}
+.workspace[data-theme] .network-card tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--net-accent) 4%, var(--panel));
+}
+.network-locations progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--text) 16%, var(--panel));
+}
+
+.network-inspector .network-sku {
+  display: block;
+  font-size: 12px;
+  margin-top: 3px;
+  font-weight: 400;
+  color: var(--secondary);
+}

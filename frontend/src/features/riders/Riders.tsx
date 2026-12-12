@@ -1,3 +1,9 @@
+import {
+  formatOrderLabel,
+  formatRiderLabel,
+  formatStoreName,
+  formatEtaDisplay,
+} from '../../utils/displayLabels';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
@@ -44,7 +50,11 @@ export function Riders({ riderId }: { riderId?: string }) {
       {riderId && (
         <section className="panel" aria-label="Rider assignments">
           <div className="panel-header">
-            <h2>{detail?.data?.name ?? 'Rider assignments'}</h2>
+            <h2>
+              {detail?.data
+                ? formatRiderLabel(detail.data.id, detail.data.name)
+                : 'Rider assignments'}
+            </h2>
             <Link to="/riders" className="button">
               All riders
             </Link>
@@ -110,7 +120,7 @@ export function Riders({ riderId }: { riderId?: string }) {
                               className="entity-link mono assignment-order"
                               to={`/orders?order_id=${id}`}
                             >
-                              {id.slice(0, 8)}
+                              {formatOrderLabel(id)}
                             </Link>
                           ))}
                         </td>
@@ -120,14 +130,14 @@ export function Riders({ riderId }: { riderId?: string }) {
                             title={assignment.store_id}
                             to={`/stores/${assignment.store_id}`}
                           >
-                            {assignment.store_id.slice(0, 8)}
+                            {formatStoreName(assignment.store_id)}
                           </Link>
                         </td>
                         <td
                           className="mono"
                           title={assignment.batch_id ?? undefined}
                         >
-                          {assignment.batch_id?.slice(0, 8) ?? '—'}
+                          {assignment.batch_id ? 'Batched' : '—'}
                         </td>
                         <td>
                           <Link
@@ -135,11 +145,11 @@ export function Riders({ riderId }: { riderId?: string }) {
                             title={assignment.route_plan_id}
                             to={`/live-map?order_id=${assignment.order_ids[0]}`}
                           >
-                            {assignment.route_plan_id.slice(0, 8)}
+                            {'View route'}
                           </Link>
                         </td>
                         <td className="mono">
-                          {timestamp(assignment.predicted_eta_at)}
+                          {formatEtaDisplay(assignment.predicted_eta_at)}
                         </td>
                       </tr>
                     ))}
@@ -171,8 +181,9 @@ export function Riders({ riderId }: { riderId?: string }) {
               {riders?.items.map((rider) => (
                 <tr key={rider.id}>
                   <td>
-                    <span className="mono">{rider.rider_code}</span> ·{' '}
-                    {rider.name}
+                    <span title={rider.rider_code + ' · ' + rider.id}>
+                      {formatRiderLabel(rider.id, rider.name)}
+                    </span>
                   </td>
                   <td>
                     <Status value={rider.status} />

@@ -1,10 +1,15 @@
-﻿import { useEffect, useState } from 'react';
+import { NetworkInspector } from '../features/network/NetworkInspector';
+import { OperationsTower } from '../features/ops/OperationsTower';
+import { OrderEtaLab } from '../features/order-demo/OrderEtaLab';
+import { BattleArena } from '../features/arena/BattleArena';
+import { ArenaProvider, useArena } from '../state/ArenaContext';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   Bike,
   BookOpen,
   ChartNoAxesCombined,
-  CircleUserRound,
+  GitCompareArrows,
   FlaskConical,
   LayoutDashboard,
   Map,
@@ -15,7 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
-  NavLink,
+  Link,
   Navigate,
   Route,
   Routes,
@@ -32,7 +37,9 @@ import { LiveMap } from '../features/live-map/LiveMap';
 import { Orders } from '../features/orders/Orders';
 import { Riders } from '../features/riders/Riders';
 import { Stores } from '../features/stores/Stores';
-import { screens } from './screens';
+import { LandingPage } from '../features/landing/LandingPage';
+import { DispatchPanel } from '../features/dashboard/DispatchPanel';
+import { screens, tabs } from './screens';
 import { timestamp } from './ui';
 import { InteractiveGrid } from '../components/InteractiveGrid';
 import './app-shell.css';
@@ -41,14 +48,14 @@ type Theme = 'light' | 'dark';
 const themeStorageKey = 'hyperspeed-theme';
 
 function getInitialTheme(): Theme {
-  if (typeof window === 'undefined') return 'light';
-  return window.localStorage.getItem(themeStorageKey) === 'dark'
-    ? 'dark'
-    : 'light';
+  return typeof window !== 'undefined' &&
+    window.localStorage.getItem(themeStorageKey) === 'light'
+    ? 'light'
+    : 'dark';
 }
 
 const icons = {
-  '/': LayoutDashboard,
+  '/overview': LayoutDashboard,
   '/orders': Package,
   '/stores': Store,
   '/riders': Bike,
@@ -65,7 +72,12 @@ function FeedBadge() {
   const pulse = value === 'live' || value === 'simulation';
   return (
     <div className="feed-status">
-      <span className="pill feed-badge" data-status={value} role="status">
+      <span
+        className="feed-badge"
+        title={`Last updated ${timestamp(status.last_updated_at)}`}
+        data-status={value}
+        role="status"
+      >
         <motion.i
           className="status-dot"
           aria-hidden="true"
@@ -80,26 +92,28 @@ function FeedBadge() {
         />
         {value.toUpperCase()}
       </span>
-      <span className="last-update">
-        Last updated{' '}
-        <time className="mono" dateTime={status.last_updated_at}>
-          {timestamp(status.last_updated_at)}
-        </time>
-      </span>
     </div>
   );
 }
 
 function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
+  const arena = useArena();
   const { entityId } = useParams();
   const [query] = useSearchParams();
   const orderId = query.get('order_id');
   const runId = query.get('run_id');
   switch (path) {
-    case '/':
-      return <Overview />;
+    case '/overview':
+      return (
+        <>
+          <DispatchPanel />
+          <Overview />
+        </>
+      );
     case '/live-map':
-      return <LiveMap key={orderId} orderId={orderId} runId={runId ?? undefined} />;
+      return (
+        <LiveMap key={orderId} orderId={orderId} runId={runId ?? undefined} />
+      );
     case '/orders':
       return <Orders orderId={orderId} runId={runId} />;
     case '/stores':
@@ -107,17 +121,76 @@ function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
     case '/riders':
       return <Riders riderId={entityId} />;
     case '/simulation':
-      return <Simulation />;
-    case '/analytics':
+      return <Simulation arena={arena} />;
+    case '/analytics': {
+      const { baselineRun, optimizedRun } = arena;
+      if (
+        baselineRun &&
+        optimizedRun &&
+        query.get('b') === baselineRun.id &&
+        query.get('o') === optimizedRun.id &&
+        [baselineRun, optimizedRun].some(
+          (run) => run.status === 'running' || run.status === 'queued',
+        )
+      ) {
+        return (
+          <section className="panel phase-content stack" role="status">
+            <h2>Waiting for both runs to finish</h2>
+            <p>
+              Baseline · {baselineRun.status} ·{' '}
+              {baselineRun.progress_percent.toFixed(1)}%
+            </p>
+            <p>
+              HyperSpeed · {optimizedRun.status} ·{' '}
+              {optimizedRun.progress_percent.toFixed(1)}%
+            </p>
+            {arena.simError && <p>{arena.simError}</p>}
+            <Link className="button" to="/arena">
+              Manage runs
+            </Link>
+            <Link className="button" to="/analytics">
+              Compare saved runs
+            </Link>
+          </section>
+        );
+      }
       return <Analytics />;
+    }
   }
 }
 
 export function App() {
+  return (
+    <ArenaProvider>
+      <CommandShell />
+    </ArenaProvider>
+  );
+}
+function CommandShell() {
+  const { baselineRun, optimizedRun } = useArena();
+
   const location = useLocation();
+  const [params] = useSearchParams();
+  const pairReady =
+    baselineRun &&
+    optimizedRun &&
+    ![baselineRun, optimizedRun].some(
+      (run) => run.status === 'cancelled' || run.status === 'failed',
+    );
+  const b = pairReady ? baselineRun.id : params.get('b');
+  const o = pairReady ? optimizedRun.id : params.get('o');
+  const compareUrl =
+    b && o ? '/analytics?' + new URLSearchParams({ b, o }) : '/analytics';
   const section =
     location.pathname === '/' ? '/' : '/' + location.pathname.split('/')[1];
   const reduce = useReducedMotion();
+  const activeTab = tabs.find(
+    (tab) =>
+      tab.path === section ||
+      tab.screen === section ||
+      (section === '/overview' && tab.path === '/ops') ||
+      (section === '/riders' && tab.path === '/network'),
+  );
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
   useEffect(startFeed, []);
   useEffect(() => {
@@ -128,31 +201,39 @@ export function App() {
   return (
     <div
       className="workspace"
-      data-overview={section === '/'}
+      data-overview={section === '/overview'}
       data-theme={theme}
     >
       <InteractiveGrid className="interactive-grid" cellSize={44} />
       <header className="app-masthead">
-        <NavLink to="/" className="app-brand" aria-label="HyperSpeed Overview">
+        <Link to="/" className="app-brand" aria-label="HyperSpeed home">
           <span className="app-brand-mark">
             <Zap size={17} aria-hidden="true" />
           </span>
-          <span>
-            <strong>HyperSpeed</strong>
-            <small>QUICK COMMERCE</small>
-          </span>
-        </NavLink>
+          <strong>HyperSpeed</strong>
+        </Link>
+        <nav className="command-tabs" aria-label="Primary navigation">
+          {tabs.map((tab) => (
+            <Link
+              key={tab.path}
+              to={tab.path}
+              aria-current={activeTab === tab ? 'page' : undefined}
+            >
+              {tab.label}
+            </Link>
+          ))}
+        </nav>
         <div className="app-masthead-actions">
           <FeedBadge />
-          <a
-            className="app-docs-link"
-            href={`${API_BASE_URL}/docs`}
-            aria-label="API documentation"
-            title="API documentation"
+          <Link
+            className="compare-shortcut"
+            to={compareUrl}
+            aria-label="Compare Active Runs"
+            title="Compare Active Runs"
           >
-            <BookOpen size={15} aria-hidden="true" />
-            <span>API docs</span>
-          </a>
+            <GitCompareArrows size={16} />
+            <span>Compare Active Runs</span>
+          </Link>
           <button
             type="button"
             className="app-theme-toggle"
@@ -173,9 +254,14 @@ export function App() {
               <Moon size={16} aria-hidden="true" />
             )}
           </button>
-          <span className="app-avatar" aria-label="Operations workspace">
-            <CircleUserRound size={19} aria-hidden="true" />
-          </span>
+          <a
+            className="app-docs-link"
+            href={`${API_BASE_URL}/docs`}
+            aria-label="API documentation"
+            title="API documentation"
+          >
+            <BookOpen size={18} />
+          </a>
         </div>
       </header>
       <main className="main-content app-main" id="main">
@@ -183,28 +269,46 @@ export function App() {
           <motion.div
             key={section}
             className="route-transition"
-            initial={reduce ? false : { opacity: 0, y: 5 }}
+            initial={
+              reduce || section === '/ops' ? false : { opacity: 0, y: 5 }
+            }
             animate={{ opacity: 1, y: 0 }}
-            exit={reduce ? { opacity: 1 } : { opacity: 0, y: -3 }}
+            exit={
+              reduce || section === '/ops'
+                ? { opacity: 1 }
+                : { opacity: 0, y: -3 }
+            }
             transition={{
               duration: reduce ? 0 : 0.32,
               ease: [0.22, 1, 0.36, 1],
             }}
           >
             <Routes location={location}>
-              {screens.map(({ path, title, description }) => {
+              <Route path="/" element={<LandingPage />} />
+              <Route path="/network" element={<NetworkInspector />} />
+              <Route path="/ops" element={<OperationsTower />} />
+              <Route path="/order-demo" element={<OrderEtaLab />} />
+              <Route path="/arena" element={<BattleArena />} />
+              {screens.flatMap(({ path, title, description }) => {
                 const Icon = icons[path];
+                const alias = tabs.find((tab) => tab.screen === path)?.path;
                 return (
+                  alias &&
+                  alias !== path &&
+                  !['/arena', '/ops', '/order-demo', '/network'].includes(alias)
+                    ? [path, alias]
+                    : [path]
+                ).map((route) => (
                   <Route
-                    key={path}
+                    key={route}
                     path={
-                      path === '/stores' || path === '/riders'
+                      route === '/stores' || route === '/riders'
                         ? `${path}/:entityId?`
-                        : path
+                        : route
                     }
                     element={
                       <div className="screen-page" data-route={path}>
-                        {path !== '/' && (
+                        {path !== '/overview' && (
                           <header className="screen-heading">
                             <span
                               className="screen-heading-mark"
@@ -219,40 +323,34 @@ export function App() {
                               <h1>{title}</h1>
                               <p>{description}</p>
                             </div>
+                            {path === '/live-map' && (
+                              <Link className="button" to="/overview">
+                                Overview &amp; dispatch
+                              </Link>
+                            )}
+                            {path === '/stores' && (
+                              <Link className="button" to="/riders">
+                                Riders
+                              </Link>
+                            )}
+                            {path === '/riders' && (
+                              <Link className="button" to="/stores">
+                                Stores
+                              </Link>
+                            )}
                           </header>
                         )}
                         <SelectedScreen path={path} />
                       </div>
                     }
                   />
-                );
+                ));
               })}
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </motion.div>
         </AnimatePresence>
       </main>
-      <nav className="app-dock" aria-label="Primary navigation">
-        {screens.map(({ path, title }) => {
-          const Icon = icons[path];
-          return (
-            <NavLink
-              key={path}
-              to={path}
-              end={path === '/'}
-              className={({ isActive }) =>
-                `app-dock-link${isActive ? ' active' : ''}`
-              }
-              aria-label={title}
-              title={title}
-              data-tooltip={title}
-            >
-              <Icon size={18} aria-hidden="true" />
-              <span>{title}</span>
-            </NavLink>
-          );
-        })}
-      </nav>
     </div>
   );
 }

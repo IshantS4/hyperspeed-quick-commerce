@@ -70,6 +70,13 @@ describe('Analytics comparison', () => {
     );
     for (const value of [
       'SIMULATION',
+      'Extra Orders Fulfilled',
+      '>+3</strong>',
+      '₹1.70',
+      '4 ms',
+      '-7.3%',
+      'Delivery Estimate Error',
+      'undelivered',
       '₹23.45',
       '₹21.75',
       '0 orders/h',
@@ -86,6 +93,29 @@ describe('Analytics comparison', () => {
       expect(html).toContain(value);
     }
     expect(html).not.toMatch(/\bpassed\b/i);
+  });
+
+  it('uses paired time for the verdict and reports a regression as negative savings', () => {
+    const html = renderToStaticMarkup(
+      <ComparisonResults
+        loading={false}
+        data={{
+          ...comparison,
+          delta_percent: {
+            average_delivery_time_minutes: -5,
+            orders_per_rider_hour: 6,
+          },
+          matched_deliveries: {
+            ...comparison.matched_deliveries,
+            delta_percent: { average_delivery_time_minutes: 10 },
+          },
+        }}
+      />,
+    );
+    expect(html).toContain('Faster Delivery (Paired)');
+    expect(html).toContain('data-sentiment="negative">-10%</strong>');
+    expect(html).toContain('data-sentiment="positive">+6%</strong>');
+    expect(html.match(/aria-label="KPI formula"/g)).toHaveLength(10);
   });
 
   it('reports absent paired results for legacy runs', () => {

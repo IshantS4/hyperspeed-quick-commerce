@@ -10,7 +10,32 @@ export default defineConfig(({ mode }) => {
     // Load environment variables from repository root
     envDir: '..',
 
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      react(),
+      tailwindcss(),
+      {
+        name: 'map-sdk-build',
+        apply: 'build',
+        transform(code, id) {
+          // The SDK has two misplaced purity hints before return statements.
+          if (!id.endsWith('/@tomtom-org/maps-sdk/map/dist/map.es.js')) return;
+          return code.replace(/\/\* @__PURE__ \*\/(?=\s*return\b)/g, '');
+        },
+        generateBundle(_, bundle) {
+          // Keep Vite's 500 kB budget for all chunks except the standalone renderer and worker.
+          for (const file of Object.values(bundle)) {
+            if (file.type !== 'chunk' || file.code.length <= 500000) continue;
+            if (
+              file.facadeModuleId?.match(
+                /\/maplibre-gl\/dist\/maplibre-gl(-worker)?\.mjs$/,
+              )
+            )
+              continue;
+            this.warn(file.fileName + ' exceeds 500 kB after minification.');
+          }
+        },
+      },
+    ],
 
     optimizeDeps: {
       exclude: ['@tomtom-org/maps-sdk'],
@@ -27,6 +52,8 @@ export default defineConfig(({ mode }) => {
     },
 
     build: {
+      // MapLibre ships as a single prebuilt ES module loaded on demand.
+      chunkSizeWarningLimit: 1150,
       rollupOptions: {
         output: {
           manualChunks: {

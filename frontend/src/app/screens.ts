@@ -1,6 +1,15 @@
+export const tabs = [
+  { path: '/', label: 'Landing', screen: '/' },
+  { path: '/arena', label: 'Battle Arena', screen: '/simulation' },
+  { path: '/ops', label: 'Live Ops', screen: '/live-map' },
+  { path: '/order-demo', label: 'Order & ETA', screen: '/orders' },
+  { path: '/network', label: 'Network', screen: '/stores' },
+  { path: '/analytics', label: 'Audit', screen: '/analytics' },
+] as const;
+
 export const screens = [
   {
-    path: '/',
+    path: '/overview',
     title: 'Overview',
     description: 'Live order flow, fulfillment capacity, and service health.',
   },

@@ -135,6 +135,8 @@ describe('Live Map', () => {
       ],
     });
     expect(data.service_areas).toHaveLength(3);
+    expect(buildMapFeatures(data,true).features.filter(f=>f.properties.kind==='grid-cell')).toHaveLength(2)
+    expect(buildMapFeatures(data,false).features.some(f=>f.properties.kind==='grid-cell')).toBe(false)
     expect(buildMapFeatures(data, true).features.filter(
       (feature) => feature.properties.kind === 'service-area',
     )).toHaveLength(3);
@@ -143,7 +145,7 @@ describe('Live Map', () => {
     )).toBe(false);
     expect(features.features.filter((feature) => feature.geometry.type === 'Polygon').map(
       (feature) => feature.properties.selectionId,
-    )).toEqual(['store']);
+    )).toEqual(['1','store']);
   });
 
   it('keeps simulated riders on road bends and removes delivered orders', () => {

@@ -930,10 +930,10 @@ progress::-moz-progress-bar {
   background: #718b75;
 }
 .chart-hover-tooltip-row[data-tone='baseline'] i {
-  background: #b5c3b0;
+  background: #64748b;
 }
 .chart-hover-tooltip-row[data-tone='optimized'] i {
-  background: #58645a;
+  background: #10b981;
 }
 .chart-hover-tooltip-row strong {
   color: #fff;
@@ -2510,4 +2510,101 @@ th {
   .data-state[data-kind='loading'] .data-state-icon svg {
     animation: none;
   }
+}
+
+:root,
+[data-theme='light'] {
+  --control-bg: #fff;
+  --control-ink: #182439;
+  --control-edge: #93a4bb;
+  --control-hover: #e6effd;
+  --action-bg: #184b77;
+  --action-hover: #103658;
+  --action-ink: #fff;
+  --better: #036346;
+  --worse: #ae243d;
+  --secondary: #475569;
+}
+[data-theme='dark'] {
+  --control-bg: #1b273c;
+  --control-ink: #f1f5f9;
+  --control-edge: #60728d;
+  --control-hover: #30415f;
+  --action-bg: #61e5cd;
+  --action-hover: #96f3df;
+  --action-ink: #062823;
+  --better: #67e8b7;
+  --worse: #ff92a4;
+  --secondary: #c2cee2;
+}
+:where(button, .button, select, input, textarea) {
+  color: var(--control-ink);
+  background: var(--control-bg);
+  border-color: var(--control-edge);
+}
+:where(button, .button):hover:not(:disabled) {
+  background: var(--control-hover);
+}
+.verdict {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+}
+.verdict article {
+  padding: 18px 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.verdict h3,
+.verdict p {
+  margin: 0;
+  font-size: 14px;
+}
+.verdict h3 {
+  font-weight: 650;
+}
+.verdict p {
+  color: var(--secondary);
+  font-size: 13px;
+}
+.verdict strong {
+  display: block;
+  font-size: 28px;
+  margin: 6px 0;
+  font-variant-numeric: tabular-nums;
+}
+.metric-delta {
+  display: inline-block;
+  border-radius: 20px;
+  padding: 4px 9px;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 13px;
+}
+:is(.verdict strong, .metric-delta)[data-sentiment='positive'] {
+  color: var(--better);
+}
+:is(.verdict strong, .metric-delta)[data-sentiment='negative'] {
+  color: var(--worse);
+}
+.pair-picker label,
+.pair-picker form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pair-picker select {
+  width: 100%;
+  max-width: 540px;
+}
+.pair-picker summary {
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--secondary);
+}
+.pair-picker form {
+  padding-top: 14px;
+}
+.pair-picker button {
+  justify-self: start;
 }

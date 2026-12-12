@@ -1,3 +1,5 @@
+import { GeneratedTotal } from './GeneratedTotal';
+import { formatMetricDelta } from '../../utils/displayLabels';
 import { motion, useReducedMotion } from 'motion/react';
 import { useId, useState } from 'react';
 import { Info } from 'lucide-react';
@@ -17,7 +19,7 @@ import type { components } from '../../types/api';
 
 type Comparison = components['schemas']['AnalyticsComparisonResponse'];
 type Kpi = components['schemas']['KpiSnapshot'];
-const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 4 });
+const number = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
 const sample = new Intl.NumberFormat('en-IN');
 const signs = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 4,
@@ -38,14 +40,14 @@ const matchedMetrics = [
   },
   {
     key: 'on_time_delivery_percent',
-    title: 'Within SLA',
+    title: 'On-time delivery',
     unit: '%',
     formula:
       'Orders delivered by their SLA deadline divided by completed orders, multiplied by 100. Undelivered orders are excluded.',
   },
   {
     key: 'eta_mae_minutes',
-    title: 'ETA MAE',
+    title: 'Delivery Estimate Error',
     unit: 'min',
     formula:
       'Mean absolute difference between the first ETA and actual delivery time, for completed orders with a first ETA.',
@@ -71,14 +73,14 @@ const fullMetrics = [
   matchedMetrics[2],
   {
     key: 'decision_latency_p50_seconds',
-    title: 'Decision latency p50',
+    title: 'Median decision time',
     unit: 's',
     formula:
       '50th percentile of measured planning-cycle wall-clock compute durations.',
   },
   {
     key: 'decision_latency_p95_seconds',
-    title: 'Decision latency p95',
+    title: 'Decision time · 95th percentile',
     unit: 's',
     formula:
       '95th percentile of measured planning-cycle wall-clock compute durations.',
@@ -87,8 +89,9 @@ const fullMetrics = [
 type Metric = (typeof fullMetrics)[number];
 
 function formatValue(value: number | null, unit: Metric['unit']) {
-  if (value === null) return '—';
+  if (value == null) return '—';
   if (unit === 'INR') return money.format(value);
+  if (unit === 's' && value < 1) return number.format(value * 1000) + ' ms';
   const numeric =
     value !== 0 && Math.abs(value) < 0.0001
       ? value.toPrecision(2)
@@ -163,9 +166,14 @@ function MetricCard({
   delta?: number | null;
 }) {
   const reduce = useReducedMotion();
+  const change = formatMetricDelta(
+    delta ?? null,
+    metric.key !== 'on_time_delivery_percent' &&
+      metric.key !== 'orders_per_rider_hour',
+  );
   const bars = [
-    { policy: 'Baseline', value: baseline, fill: '#b5c3b0' },
-    { policy: 'Optimized', value: optimized, fill: '#343b33' },
+    { policy: 'Baseline', value: baseline, fill: '#64748b' },
+    { policy: 'HyperSpeed', value: optimized, fill: '#10b981' },
   ];
   return (
     <section className="panel comparison-metric">
@@ -177,12 +185,19 @@ function MetricCard({
         {bars.map(({ policy, value }) => (
           <div key={policy}>
             <dt>{policy}</dt>
-            <dd className="mono">{formatValue(value, metric.unit)}</dd>
+            <dd
+              className="mono"
+              title={
+                metric.unit === 's' && value != null ? value + ' s' : undefined
+              }
+            >
+              {formatValue(value, metric.unit)}
+            </dd>
           </div>
         ))}
       </dl>
       <div className="comparison-chart">
-        {baseline === null && optimized === null ? (
+        {baseline == null && optimized == null ? (
           <p className="muted">No samples available.</p>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -198,11 +213,11 @@ function MetricCard({
                 axisLine={false}
               />
               <YAxis
-                width={43}
+                width={56}
                 tick={{ fill: 'var(--muted)', fontSize: 10 }}
                 tickFormatter={(value: number) =>
-                  value !== 0 && value < 0.001
-                    ? value.toExponential(1)
+                  metric.unit === 's' && value < 1
+                    ? formatValue(value, 's')
                     : number.format(value)
                 }
                 tickLine={false}
@@ -238,9 +253,13 @@ function MetricCard({
         )}
       </div>
       <p className="muted">
-        Relative delta{' '}
-        <strong className="mono">
-          {delta == null ? '—' : `${signs.format(delta)}%`}
+        Change vs. baseline{' '}
+        <strong
+          className="metric-delta"
+          data-sentiment={change.sentiment}
+          title={delta == null ? undefined : signs.format(delta) + '%'}
+        >
+          {change.text}
         </strong>
       </p>
     </section>
@@ -258,8 +277,76 @@ function RunSamples({ name, metrics }: { name: string; metrics: Kpi }) {
       <span className="mono">
         {sample.format(metrics.undelivered_order_count)}
       </span>{' '}
-      undelivered
+      undelivered · <GeneratedTotal metrics={metrics} />
     </p>
+  );
+}
+
+function Verdict({ data }: { data: Comparison }) {
+  const {
+    baseline,
+    optimized,
+    matched_deliveries: paired,
+    delta_percent: delta,
+  } = data;
+  const extra =
+    optimized.delivered_order_count - baseline.delivered_order_count;
+  const pairedTime = paired?.delta_percent.average_delivery_time_minutes;
+  const speed = pairedTime ?? delta.average_delivery_time_minutes;
+  const saving =
+    baseline.cost_per_order_inr == null || optimized.cost_per_order_inr == null
+      ? null
+      : baseline.cost_per_order_inr - optimized.cost_per_order_inr;
+  const productivity = formatMetricDelta(
+    delta.orders_per_rider_hour ?? null,
+    false,
+  );
+  const cost = formatMetricDelta(
+    delta.cost_per_order_inr == null ? null : -delta.cost_per_order_inr,
+    false,
+  );
+  const faster = formatMetricDelta(speed == null ? null : -speed, false);
+  const cards = [
+    {
+      title: 'Extra Orders Fulfilled',
+      value: signs.format(extra),
+      detail: 'Compared with baseline',
+      tone: extra > 0 ? 'positive' : extra < 0 ? 'negative' : 'neutral',
+    },
+    {
+      title:
+        pairedTime == null
+          ? 'Faster Delivery (Full Run)'
+          : 'Faster Delivery (Paired)',
+      value: faster.text,
+      detail:
+        pairedTime == null ? 'All delivered orders' : 'Same delivered orders',
+      tone: faster.sentiment,
+    },
+    {
+      title: 'Cost Saved / Order',
+      value: saving == null ? '—' : money.format(saving),
+      detail:
+        cost.text === '—' ? 'Percentage unavailable' : cost.text + ' savings',
+      tone: cost.sentiment,
+    },
+    {
+      title: 'Rider Productivity',
+      value: productivity.text,
+      detail: 'Change in orders per rider-hour',
+      tone: productivity.sentiment,
+    },
+  ];
+  return (
+    <section className="verdict" aria-label="Run comparison summary">
+      {cards.map((card) => (
+        <article key={card.title}>
+          <h3>{card.title}</h3>
+          <strong data-sentiment={card.tone}>{card.value}</strong>
+          <p>{card.detail}</p>
+        </article>
+      ))}
+    </section>
   );
 }
 
@@ -292,6 +379,7 @@ export function ComparisonResults({
       )}
       {data && (
         <>
+          <Verdict data={data} />
           <section className="stack" aria-label="Full run metrics">
             <div className="comparison-heading">
               <h2>Full-run metrics</h2>
@@ -301,7 +389,10 @@ export function ComparisonResults({
             </div>
             <div className="comparison-samples">
               <RunSamples name="Baseline" metrics={data.baseline} />
-              <RunSamples name="Optimized" metrics={data.optimized} />
+              <RunSamples
+                name="HyperSpeed (Optimized)"
+                metrics={data.optimized}
+              />
             </div>
             <div className="comparison-grid">
               {fullMetrics.map((metric) => (

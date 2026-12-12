@@ -1,3 +1,4 @@
+import { formatEtaDisplay, formatStopTime, formatStoreName, formatOrderLabel, formatZoneLabel, formatRiderLabel } from '../../utils/displayLabels';
 import { useEffect, useRef, useState } from 'react';
 import type { Feature, FeatureCollection, Geometry } from 'geojson';
 import type {
@@ -9,6 +10,7 @@ import type {
 import { DataState } from '../../app/ui';
 import type { components, operations } from '../../types/api';
 
+import { mapKey as TOMTOM_API_KEY } from '../../utils/roadRouting';
 import { markerIcons } from './markerIcons';
 
 type RoadLeg = components['schemas']['SimulationRiderRoadLeg'];
@@ -24,7 +26,6 @@ export type MapSelection = {
 };
 export type MapCanvasStatus = 'loading' | 'ready' | 'missing-key' | 'error';
 
-const TOMTOM_API_KEY = import.meta.env.VITE_TOMTOM_MAP_KEY?.trim() ?? '';
 export const hasTomTomMapKey = TOMTOM_API_KEY.length > 0;
 const SOURCE_ID = 'hyperspeed-operations';
 const RIDER_SOURCE_ID = 'hyperspeed-rider-positions';
@@ -58,11 +59,11 @@ const PREVIEW_WIDTH = 1024;
 const PREVIEW_HEIGHT = 640;
 
 type FeatureKind =
-  'store' | 'rider' | 'order' | 'route' | 'route-stop' | 'service-area';
+  'store' | 'rider' | 'order' | 'route' | 'route-stop' | 'service-area' | 'grid-cell';
 type MapPosition = [number, number];
 type MapFeatureProperties = {
   kind: FeatureKind;
-  selectionKind: MapSelection['kind'];
+  selectionKind: MapSelection['kind'] | 'cell';
   selectionId: string;
   marker?: string;
   status?: string;
@@ -116,6 +117,20 @@ export function buildMapFeatures(
   const features: MapFeature[] = [];
 
   if (grid) {
+    // Render occupied cell boundaries independently of playback service areas.
+    for (const { southwest, northeast, cell_id } of data?.geo_grid_cells ?? []) {
+      const sw = toPosition(southwest);
+      const ne = toPosition(northeast);
+      features.push({
+        type: 'Feature',
+        geometry: {
+          type: 'Polygon',
+          coordinates: [[sw, [northeast.longitude, southwest.latitude], ne,
+            [southwest.longitude, northeast.latitude], sw]],
+        },
+        properties: { kind: 'grid-cell', selectionKind: 'cell', selectionId: cell_id },
+      });
+    }
     data?.service_areas?.forEach((area) => {
       features.push({
         type: 'Feature',
@@ -239,7 +254,7 @@ function installLayers(map: MapLibreMap) {
       id: GRID_FILL_LAYER,
       type: 'fill',
       source: SOURCE_ID,
-      filter: ['==', ['get', 'kind'], 'service-area'],
+      filter: ['in', ['get', 'kind'], ['literal', ['service-area', 'grid-cell']]],
       paint: { 'fill-color': '#9f60ef', 'fill-opacity': 0.25 },
     });
   }
@@ -248,7 +263,7 @@ function installLayers(map: MapLibreMap) {
       id: GRID_LINE_LAYER,
       type: 'line',
       source: SOURCE_ID,
-      filter: ['==', ['get', 'kind'], 'service-area'],
+      filter: ['in', ['get', 'kind'], ['literal', ['service-area', 'grid-cell']]],
       paint: {
         'line-color': '#d1a5ff',
         'line-opacity': 0.85,
@@ -427,7 +442,7 @@ function bindInteractions(
     if (kind === 'store') {
       const store = data?.stores.find((item) => item.id === id);
       if (!store) return '';
-      return `<b>${escapeHtml(store.name)}</b><span>${escapeHtml(store.store_code)} · ${escapeHtml(store.status)}</span><span>Load ${store.current_load} / ${store.load_capacity}</span>`;
+      return `<b>${escapeHtml(formatStoreName(store.store_code,store.name))}</b><span>${escapeHtml(store.status)}</span><span>Load ${store.current_load} / ${store.load_capacity}</span>`;
     }
     if (kind === 'rider') {
       const rider = data?.riders.find((item) => item.id === id);
@@ -438,24 +453,22 @@ function bindInteractions(
         .map((stop) => new Date(stop.estimated_arrival_at).getTime())
         .filter((time) => Number.isFinite(time))
         .sort((a, b) => a - b)[0];
-      const etaMinutes = eta
-        ? Math.max(0, Math.ceil((eta - Date.now()) / 60_000))
-        : null;
-      return `<div class="rider-hover-card"><div class="rider-hover-heading"><div><b>${escapeHtml(rider.name)}</b><span>${escapeHtml(rider.rider_code)}</span></div><i>${escapeHtml(rider.status.replaceAll('_', ' '))}</i></div><div class="rider-hover-stats"><span><small>ACTIVE ORDERS</small><strong>${rider.current_order_count}</strong></span><span><small>NEXT DELIVERY</small><strong>${etaMinutes === null ? '—' : `${etaMinutes} min`}</strong></span></div></div>`;
+      const arrival = eta ? formatStopTime(new Date(eta).toISOString()) + ' IST' : '—';
+      return `<div class="rider-hover-card"><div class="rider-hover-heading"><div><b>${escapeHtml(formatRiderLabel(rider.id,rider.name))}</b></div><i>${escapeHtml(rider.status.replaceAll('_', ' '))}</i></div><div class="rider-hover-stats"><span><small>ACTIVE ORDERS</small><strong>${rider.current_order_count}</strong></span><span><small>NEXT DELIVERY</small><strong>${escapeHtml(arrival)}</strong></span></div></div>`;
     }
     if (kind === 'order') {
       const order = data?.orders.find((item) => item.id === id);
       if (!order) return '';
-      const etaMinutes =
-        order.eta_seconds == null
-          ? null
-          : Math.max(0, Math.ceil(order.eta_seconds / 60));
-      return `<b>${escapeHtml(order.order_code)}</b><span>${escapeHtml(order.delivery_address_label)} · ${escapeHtml(order.status)}</span><span>${etaMinutes === null ? 'ETA pending' : `${etaMinutes} min ETA`}</span>`;
+      const arrival = formatEtaDisplay(
+        order.eta_seconds == null ? order.predicted_eta_at : String(order.eta_seconds / 60) + ' min',
+        order.status, Date.now(), order,
+      );
+      return `<b>${escapeHtml(formatOrderLabel(order.id))}</b><span>${escapeHtml(formatZoneLabel(order.delivery_address_label))} · ${escapeHtml(order.status.replaceAll('_',' '))}</span><span>${escapeHtml(arrival)}</span>`;
     }
     if (kind === 'route') {
       const route = data?.routes.find((item) => item.id === id);
       if (!route) return '';
-      return `<b>Route ${escapeHtml(route.id.slice(0, 8))}</b><span>${route.order_ids.length} orders · ${route.stops.length} stops</span><span>${(route.total_distance_meters / 1000).toFixed(1)} km · ${(route.total_duration_seconds / 60).toFixed(0)} min</span>`;
+      return `<b>Delivery route</b><span>${route.order_ids.length} orders · ${route.stops.length} stops</span><span>${(route.total_distance_meters / 1000).toFixed(1)} km · ${(route.total_duration_seconds / 60).toFixed(0)} min</span>`;
     }
     return '';
   };
@@ -609,7 +622,7 @@ function MapPreview({
     >
       {features.map(({ geometry, properties }) => {
         const { kind, selectionId } = properties;
-        if (kind === 'service-area' && geometry.type === 'Polygon') {
+        if ((kind === 'service-area'||kind==='grid-cell') && geometry.type === 'Polygon') {
           const outline = geometry.coordinates.map((ring) =>
             ring.map((point, index) =>
               `${index === 0 ? 'M' : 'L'}${previewPosition(point as MapPosition).join(',')}`
@@ -640,29 +653,36 @@ function MapPreview({
 }
 
 export function MapCanvas({
+  overlay,
   data,
   grid,
   roadPlayback,
   focus,
+  network,
+  recenter,
   trafficFlow,
   trafficIncidents,
   onSelect,
   onViewport,
   onStatus,
 }: {
+  overlay?: (map:MapLibreMap|undefined)=>React.ReactNode;
   data: MapData | undefined;
   grid: boolean;
   roadPlayback: boolean;
   focus: Coordinate | undefined;
+  network?: MapData; recenter?:number;
   trafficFlow: boolean;
   trafficIncidents: boolean;
   onSelect: (selection: MapSelection) => void;
   onViewport: (viewport: Viewport) => void;
   onStatus: (status: MapCanvasStatus) => void;
 }) {
+  const [overlayMap,setOverlayMap]=useState<MapLibreMap>();
   const container = useRef<HTMLDivElement>(null);
   const runtime = useRef<MapRuntime | undefined>(undefined);
   const fittedAreaIds = useRef('');
+  const fittedNetwork = useRef<number|undefined>(undefined);
   const displayedRoadLegs = useRef(new Map<string, {
     legId: RoadLeg['leg_id'];
     progress: number;
@@ -736,6 +756,7 @@ export function MapCanvas({
       }
       runtime.current = undefined;
       fittedAreaIds.current = '';
+      fittedNetwork.current=undefined;
       riderWrite.current = undefined;
       displayedRoadLegs.current.clear();
       tomtom = undefined;
@@ -851,6 +872,7 @@ export function MapCanvas({
           );
           const current: MapRuntime = { tomtom: instance, map };
           runtime.current = current;
+          setOverlayMap(map);
           void installMarkerIcons(map, () => !stopped);
           setMapError('');
           setMapWarning('');
@@ -987,6 +1009,27 @@ export function MapCanvas({
 
   useEffect(() => {
     const map = runtime.current?.map;
+    if (recenter !== undefined) {
+      if (!map || status !== 'ready' || !network || fittedNetwork.current === recenter) return;
+      const points = [
+        ...network.stores.map((store) => store.location),
+        ...network.riders
+          .filter((rider) => rider.status !== 'offline')
+          .map((rider) => rider.current_location),
+      ];
+      if (!points.length) return;
+      fittedNetwork.current = recenter;
+      // A linked order takes priority until the operator explicitly recenters.
+      if (focus && !recenter) return;
+      const x = points.map((point) => point.longitude);
+      const y = points.map((point) => point.latitude);
+      map.fitBounds([[Math.min(...x), Math.min(...y)], [Math.max(...x), Math.max(...y)]], {
+        padding: 52,
+        maxZoom: 14.5,
+        duration: recenter ? 500 : 0,
+      });
+      return;
+    }
     const areas = data?.service_areas;
     if (!map || status !== 'ready' || !grid || areas?.length !== 3) return;
     const ids = areas.map((area) => area.store_id).join(',');
@@ -1011,7 +1054,7 @@ export function MapCanvas({
       maxZoom: INITIAL_ZOOM,
       duration: 0,
     });
-  }, [data?.service_areas, grid, status]);
+  }, [data?.service_areas, grid, status, network, recenter, focus]);
 
   useEffect(() => {
     const current = runtime.current;
@@ -1036,7 +1079,8 @@ export function MapCanvas({
         role="region"
         aria-label="TomTom operations map centered on Bengaluru"
       />
-      {showPreview && hasTomTomMapKey && (
+      {overlay?.(status==='ready'?overlayMap:undefined)}
+      {!overlay && showPreview && hasTomTomMapKey && (
         <img
           className="map-preview"
           alt="Street map of Bengaluru"
@@ -1045,7 +1089,7 @@ export function MapCanvas({
           onError={() => setShowPreview(false)}
         />
       )}
-      {showPreview && previewLoaded && <MapPreview data={data} grid={grid} roadPlayback={roadPlayback} />}
+      {!overlay && showPreview && previewLoaded && <MapPreview data={data} grid={grid} roadPlayback={roadPlayback} />}
       {status === 'ready' && (
         <span className="map-mode" data-mode={data?.data_mode ?? 'loading'}>
           <i aria-hidden="true" />
@@ -1064,8 +1108,8 @@ export function MapCanvas({
         </span>
       )}
       {(status === 'error' || status === 'missing-key') && (
-        <div className={showPreview ? 'map-status map-preview-error' : 'map-canvas-state'}>
-          <DataState
+        <div className={overlay || showPreview ? 'map-status map-preview-error' : 'map-canvas-state'}>
+          {overlay ? <span>Street tiles unavailable · Schematic view</span> : <DataState
             kind="error"
             title={
               status === 'missing-key'
@@ -1076,7 +1120,7 @@ export function MapCanvas({
               mapError ||
               'Check the TomTom key configuration and network connection.'
             }
-          />
+          />}
           {status === 'error' && (
             <button type="button" onClick={() => setRetry((value) => value + 1)}>
               Retry map

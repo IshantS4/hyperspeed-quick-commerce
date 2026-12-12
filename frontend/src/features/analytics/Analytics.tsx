@@ -1,136 +1,235 @@
-import { useCallback, useState, type FormEvent } from 'react';
-import { ArrowRight } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { RunHistory } from '../simulation/RunHistory';
 import { apiClient } from '../../api/client';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useSnapshot } from '../../api/operationsFeed';
-import { DataState, requestErrorDescription, timestamp } from '../../app/ui';
 import { ComparisonResults } from './Comparison';
+import {
+  preferredPairs,
+  compareRuns,
+  firstCompatible,
+  type Pair,
+} from './runPairs';
 
 const runIdPattern =
   '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
-const policies = ['baseline', 'optimized'] as const;
-const loadRuns = async (signal: AbortSignal) =>
-  (
-    await apiClient.GET('/api/v1/simulations', {
-      params: { query: { status: 'completed', page_size: 100 } },
-      signal,
-    })
-  ).data;
 
+const date = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'Asia/Kolkata',
+});
+const key = ({ b, o }: Pick<Pair, 'b' | 'o'>) => b + ':' + o;
+
+async function history(signal: AbortSignal, auto: boolean) {
+  const pairs = await preferredPairs(signal);
+  const selected = auto ? await firstCompatible(pairs, signal) : null;
+  return { pairs, comparison: selected?.comparison };
+}
 export function Analytics() {
-  const runs = useSnapshot('simulation', loadRuns);
-  const [baseline, setBaseline] = useState('');
-  const [optimized, setOptimized] = useState('');
-  const [selection, setSelection] = useState<{
-    baseline: string;
-    optimized: string;
-  }>();
-  const loadComparison = useCallback(
-    async (signal: AbortSignal) => {
-      if (!selection) return;
-      return (
-        await apiClient.GET('/api/v1/analytics/comparison', {
-          params: {
-            query: {
-              baseline_run_id: selection.baseline,
-              optimized_run_id: selection.optimized,
-            },
-          },
-          signal,
-        })
-      ).data;
-    },
-    [selection],
+  const [params, setParams] = useSearchParams();
+  const b = params.get('b');
+  const o = params.get('o');
+  const auto = !(b && o);
+  const loadHistory = useCallback(
+    (signal: AbortSignal) => history(signal, auto),
+    [auto],
   );
-  const result = useSnapshot('simulation', loadComparison);
-
-  function compare(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSelection({ baseline, optimized });
+  const loadSelected = useCallback(
+    async (signal: AbortSignal) => {
+      if (b && o) return compareRuns({ b, o }, signal);
+    },
+    [b, o],
+  );
+  const result = useSnapshot('simulation', loadSelected, 30000);
+  const saved = useSnapshot('simulation', loadHistory, 30000);
+  const pairs = saved?.data?.pairs;
+  const data = auto ? saved?.data?.comparison : result?.data;
+  const error = auto ? saved?.error : result?.error;
+  const active = {
+    b: (!auto && b) || data?.baseline_run_id || '',
+    o: (!auto && o) || data?.optimized_run_id || '',
+  };
+  const selected = pairs?.find((pair) => key(pair) === key(active));
+  const [page, setPage] = useState(1);
+  const [feedback, report] = useState('');
+  const [pending, setPending] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  useEffect(() => () => request.current?.abort(), []);
+  const runs = useSnapshot(
+    'simulation',
+    useCallback(
+      async (signal: AbortSignal) =>
+        (
+          await apiClient.GET('/api/v1/simulations', {
+            params: { query: { page, page_size: 10 } },
+            signal,
+          })
+        ).data,
+      [page],
+    ),
+    30000,
+  );
+  async function loadRun(id: string) {
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const signal = AbortSignal.any([
+      controller.signal,
+      AbortSignal.timeout(30000),
+    ]);
+    setPending(true);
+    report('Checking saved comparisons…');
+    try {
+      const candidates = (pairs ?? (await preferredPairs(signal))).filter(
+        (pair) => pair.b === id || pair.o === id,
+      );
+      const match = await firstCompatible(candidates, signal);
+      if (controller.signal.aborted) return;
+      if (!match) {
+        report('No compatible completed run for the other policy yet.');
+        return;
+      }
+      setParams({
+        b: match.comparison.baseline_run_id,
+        o: match.comparison.optimized_run_id,
+      });
+      report('');
+      window.scrollTo({ top: 0 });
+    } catch {
+      if (!controller.signal.aborted)
+        report('Comparison unavailable. Check the connection and try again.');
+    } finally {
+      if (!controller.signal.aborted) setPending(false);
+    }
   }
-
+  const loading = auto ? !saved : !result;
   return (
     <div className="stack">
-      <section className="panel">
+      <section className="panel pair-picker">
         <div className="panel-header">
-          <h2>Baseline vs. optimized</h2>
+          <h2>Baseline vs. HyperSpeed</h2>
           <span className="pill" data-status="simulation">
             SIMULATION
           </span>
         </div>
-        <form className="phase-content form-stack" onSubmit={compare}>
-          <p className="muted">
-            Compare completed runs with matching seeds, settings, and disruption
-            schedules.
-          </p>
-          <div className="comparison-inputs">
-            {policies.map((mode) => (
-              <label key={mode}>
-                {mode === 'baseline' ? 'Baseline run ID' : 'Optimized run ID'}
-                <input
-                  required
-                  pattern={runIdPattern}
-                  list={`${mode}-runs`}
-                  className="mono"
-                  value={mode === 'baseline' ? baseline : optimized}
-                  onChange={(event) =>
-                    (mode === 'baseline' ? setBaseline : setOptimized)(
-                      event.target.value,
-                    )
-                  }
-                />
-                <datalist id={`${mode}-runs`}>
-                  {runs?.data?.items
-                    .filter((run) => run.mode === mode)
-                    .map((run) => (
-                      <option key={run.id} value={run.id}>
-                        {run.scenario?.name ?? 'Saved run'} · seed{' '}
-                        {run.scenario?.random_seed ?? '—'} ·{' '}
-                        {timestamp(run.created_at)}
-                      </option>
-                    ))}
-                </datalist>
-              </label>
-            ))}
-          </div>
-          {!runs && (
-            <p className="muted" role="status">
-              Loading completed runs…
+        <div className="phase-content stack">
+          <label>
+            Saved comparisons · Bengaluru time
+            <select
+              disabled={!pairs?.length}
+              value={selected ? key(selected) : b && o ? 'manual' : ''}
+              onChange={(event) => {
+                const pair = pairs?.find(
+                  (item) => key(item) === event.target.value,
+                );
+                if (pair) setParams({ b: pair.b, o: pair.o });
+                else setParams({});
+              }}
+            >
+              {b && o && !selected && (
+                <option value="manual" disabled>
+                  Selected run IDs
+                </option>
+              )}
+              <option value="">
+                {!saved
+                  ? 'Loading completed runs…'
+                  : saved.error && !pairs?.length
+                    ? 'Saved runs unavailable'
+                    : !pairs?.length
+                      ? 'No saved pairs'
+                      : 'Preferred benchmark'}
+              </option>
+              {pairs?.map((pair, index) => (
+                <option key={key(pair)} value={key(pair)}>
+                  Seed #{pair.seed} ·{' '}
+                  {Number.isFinite(Date.parse(pair.created))
+                    ? date.format(new Date(pair.created))
+                    : 'Saved run'}
+                  {pair.measuredOrders != null
+                    ? ' · ' +
+                      pair.measuredOrders.toLocaleString('en-IN') +
+                      ' generated orders'
+                    : pair.orders != null &&
+                      ' · ' +
+                        pair.orders.toLocaleString('en-IN') +
+                        ' base orders/day'}{' '}
+                  · Pair {index + 1}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!auto && saved?.error && (
+            <p role="alert">
+              Saved runs unavailable. Check the API connection or enter run IDs
+              below.
             </p>
           )}
-          {runs?.error && (
-            <DataState
-              kind="error"
-              compact
-              title="Completed runs are unavailable"
-              description={requestErrorDescription(
-                runs.error,
-                'completed runs',
-              )}
-            />
-          )}
-          {runs?.data?.total === 0 && (
-            <p className="muted">
-              No completed runs.{' '}
-              <Link className="entity-link" to="/simulation">
-                Go to Simulation
+          {!loading && !data && !error && !saved?.error && (
+            <p>
+              No compatible completed pair yet.{' '}
+              <Link className="entity-link" to="/arena">
+                Open Battle Arena
               </Link>
             </p>
           )}
-          <div>
-            <button type="submit" className="primary flow-button">
-              <span className="flow-button-label">Compare runs</span>
-              <span className="flow-button-arrow" aria-hidden="true">
-                <ArrowRight size={15} />
-              </span>
-            </button>
-          </div>
-        </form>
+          <details>
+            <summary>Advanced: Enter Run IDs manually</summary>
+            <form
+              key={key(active)}
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                setParams({
+                  b: String(form.get('b')).trim(),
+                  o: String(form.get('o')).trim(),
+                });
+              }}
+            >
+              <div className="comparison-inputs">
+                <label>
+                  Baseline run ID
+                  <input
+                    required
+                    name="b"
+                    pattern={runIdPattern}
+                    defaultValue={active.b}
+                  />
+                </label>
+                <label>
+                  Optimized run ID
+                  <input
+                    required
+                    name="o"
+                    pattern={runIdPattern}
+                    defaultValue={active.o}
+                  />
+                </label>
+              </div>
+              <button type="submit" className="primary flow-button">
+                Compare runs
+              </button>
+            </form>
+          </details>
+        </div>
       </section>
-      <ComparisonResults
-        data={result?.data}
-        error={result?.error}
-        loading={!!selection && !result}
+      {(loading || error || data) && (
+        <ComparisonResults data={data} error={error} loading={loading} />
+      )}
+      {feedback && <p role="status">{feedback}</p>}
+      <RunHistory
+        compare
+        pending={pending}
+        page={page}
+        size={10}
+        onPage={setPage}
+        data={runs?.data}
+        error={runs?.error}
+        onSelect={(id) => void loadRun(id)}
       />
     </div>
   );

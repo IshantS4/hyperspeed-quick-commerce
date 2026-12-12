@@ -1,3 +1,4 @@
+import {formatOrderLabel,formatStoreName,formatZoneLabel,formatEtaDisplay} from '../../utils/displayLabels';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AnimatePresence,
@@ -44,7 +45,6 @@ import {
 } from '../../api/operationsFeed';
 import {
   DataState,
-  label,
   requestErrorDescription,
   Status,
   timestamp,
@@ -789,17 +789,15 @@ export function OrdersTable() {
                         className="entity-link mono"
                         to={`/orders?order_id=${order.id}`}
                       >
-                        {order.order_code}
+                        <span title={order.order_code}>{formatOrderLabel(order.id)}</span>
                       </Link>
                     </td>
-                    <td>{order.delivery_address_label}</td>
+                    <td>{formatZoneLabel(order.delivery_address_label)}</td>
                     <td>
                       <Status value={order.status} />
                     </td>
                     <td className="mono">
-                      {order.eta_seconds == null
-                        ? label(order.eta_status)
-                        : `${number.format(order.eta_seconds / 60)} min`}
+                      {formatEtaDisplay(order.predicted_eta_at ?? (order.eta_seconds==null?null:order.eta_seconds/60+' min'),order.status,undefined,order)}
                     </td>
                     <td className="mono">{timestamp(order.sla_deadline_at)}</td>
                     <td>
@@ -876,7 +874,7 @@ export function StoresTable() {
                   <tr key={store.id}>
                     <td>
                       <Link className="entity-link" to={`/stores/${store.id}`}>
-                        {store.name}
+                        {formatStoreName(store.store_code,store.name)}
                       </Link>
                     </td>
                     <td>
@@ -1242,7 +1240,7 @@ export function Overview() {
                   </span>
                 </div>
                 <span className="control-run-id mono" title={activeRun.id}>
-                  RUN {activeRun.id.slice(0, 8)}
+                  {activeRun.scenario ? 'Seed #'+activeRun.scenario.random_seed : 'Simulation'}
                 </span>
               </div>
             )}

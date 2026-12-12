@@ -1,3 +1,4 @@
+import { formatSkuName, formatStoreName } from '../../utils/displayLabels';
 import { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
@@ -44,7 +45,11 @@ export function Stores({ storeId }: { storeId?: string }) {
       {storeId && (
         <section className="panel" aria-label="Store inventory">
           <div className="panel-header">
-            <h2>{detail?.data?.name ?? 'Store inventory'}</h2>
+            <h2>
+              {detail?.data
+                ? formatStoreName(detail.data.store_code, detail.data.name)
+                : 'Store inventory'}
+            </h2>
             <Link to="/stores" className="button">
               All stores
             </Link>
@@ -80,7 +85,7 @@ export function Stores({ storeId }: { storeId?: string }) {
                 <table aria-label="SKU stock">
                   <thead>
                     <tr>
-                      <th>SKU</th>
+                      <th>Product</th>
                       <th>Available</th>
                       <th>Reserved</th>
                       <th>Stock</th>
@@ -90,7 +95,9 @@ export function Stores({ storeId }: { storeId?: string }) {
                   <tbody>
                     {detail.data.inventory.map((item) => (
                       <tr key={item.id}>
-                        <td className="mono">{item.sku_id}</td>
+                        <td title={item.sku_id}>
+                          {formatSkuName(item.sku_id)}
+                        </td>
                         <td className="mono">{item.available_quantity}</td>
                         <td className="mono">{item.reserved_quantity}</td>
                         <td>
@@ -109,7 +116,9 @@ export function Stores({ storeId }: { storeId?: string }) {
                 </table>
               </div>
               {detail.data.inventory.length === 0 && (
-                <p className="notice">No SKUs are recorded for this store.</p>
+                <p className="notice">
+                  No products are recorded for this store.
+                </p>
               )}
             </>
           )}
@@ -138,7 +147,7 @@ export function Stores({ storeId }: { storeId?: string }) {
             <thead>
               <tr>
                 <th>Store</th>
-                <th>Name</th>
+
                 <th>Status</th>
                 <th>Load / capacity</th>
                 <th>Mode</th>
@@ -148,8 +157,9 @@ export function Stores({ storeId }: { storeId?: string }) {
             <tbody>
               {stores?.items.map((store) => (
                 <tr key={store.id}>
-                  <td className="mono">{store.store_code}</td>
-                  <td>{store.name}</td>
+                  <td title={store.store_code}>
+                    {formatStoreName(store.store_code, store.name)}
+                  </td>
                   <td>
                     <Status value={store.status} />
                   </td>

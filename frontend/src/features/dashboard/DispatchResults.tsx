@@ -1,3 +1,8 @@
+import {
+  formatOrderLabel,
+  formatRiderLabel,
+  formatStoreName,
+} from '../../utils/displayLabels';
 import { DataState, Status, timestamp } from '../../app/ui';
 import type { components } from '../../types/api';
 
@@ -86,7 +91,7 @@ export function DispatchResults({
           <table>
             <thead>
               <tr>
-                <th>Order IDs</th>
+                <th>Orders</th>
                 <th>Assignment</th>
                 <th>Decision reasons</th>
               </tr>
@@ -96,7 +101,9 @@ export function DispatchResults({
                 <tr key={row.route_plan_id}>
                   <td className="mono">
                     {row.order_ids.map((id) => (
-                      <div key={id}>{id}</div>
+                      <div key={id} title={id}>
+                        {formatOrderLabel(id)}
+                      </div>
                     ))}
                   </td>
                   <td>
@@ -105,10 +112,14 @@ export function DispatchResults({
                         {row.batch_id ? 'Batch' : 'Single order'}
                       </summary>
                       <div>
-                        Store <span className="mono">{row.store_id}</span>
+                        <span title={row.store_id}>
+                          {formatStoreName(row.store_id)}
+                        </span>
                       </div>
                       <div>
-                        Rider <span className="mono">{row.rider_id}</span>
+                        <span title={row.rider_id}>
+                          {formatRiderLabel(row.rider_id)}
+                        </span>
                       </div>
                     </details>
                   </td>
@@ -119,7 +130,7 @@ export function DispatchResults({
               ))}
               {unassigned.map((row) => (
                 <tr key={row.order_id}>
-                  <td className="mono">{row.order_id}</td>
+                  <td title={row.order_id}>{formatOrderLabel(row.order_id)}</td>
                   <td>Unassigned</td>
                   <td>
                     <Reasons reasons={row.decision_reasons} />
