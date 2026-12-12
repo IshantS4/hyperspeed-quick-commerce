@@ -58,17 +58,20 @@ describe('Simulation data', () => {
       record: typeof run | components['schemas']['SimulationRun'],
     ) =>
       renderToStaticMarkup(
-        <RunProgress
-          run={record}
-          loading={false}
-          injecting={false}
-          onDisrupt={vi.fn()}
-          onStop={vi.fn()}
-        />,
+        <MemoryRouter>
+          <RunProgress
+            run={record}
+            loading={false}
+            injecting={false}
+            onDisrupt={vi.fn()}
+            onStop={vi.fn()}
+          />
+        </MemoryRouter>,
       );
     expect(markup(run)).toContain('value="37.5"');
     expect(markup(run)).not.toContain('disabled=""');
     expect(markup(run)).toContain('Stop simulation');
+    expect(markup(run)).toContain('href="/analytics?run_id=test-run"');
     expect(markup({ ...run, status: 'queued' })).toContain('Stop simulation');
     expect(markup({ ...run, status: 'cancelled' })).not.toContain('Stop simulation');
     expect(markup({ ...run, status: 'cancelled' })).toContain('Stopped');

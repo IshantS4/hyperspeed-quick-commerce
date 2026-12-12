@@ -35,12 +35,21 @@ from app.schemas.operations import (
 )
 from app.schemas.orders import Order as OrderResponse
 from app.schemas.orders import OrderItem
-from app.schemas.simulation import ScheduledDisruption, SimulationLiveMetrics
+from app.schemas.simulation import (
+    ScheduledDisruption,
+    SimulationDispatchAlert,
+    SimulationLiveMetrics,
+    SimulationRunActivity,
+    SimulationScenario,
+)
 from app.services.operations import occupied_cells
 from app.services.simulation import QUEUED_ACTION, read_scenario
 
+from .analytics import build_run_activity
+from .demand_map import demand_cells
 from .engine import PREVIEW_LIMIT, WORKING, SimulationEngine, timestamp
 from .generator import SUPPORTED_ALGORITHM_VERSIONS
+from .simulation_2_catalog import PRODUCT_NAMES
 
 LOGGER = logging.getLogger(__name__)
 PROGRESS_STEP_SECONDS = 300
@@ -54,6 +63,10 @@ class SimulationOrdersSnapshot:
     warning_seconds: int
     orders: tuple[OrderResponse, ...]
     metrics: SimulationLiveMetrics
+    dispatch_alerts: tuple[SimulationDispatchAlert, ...]
+    sku_names: dict[str, str]
+    rider_names: dict[UUID, str]
+    stock_out_counts: dict[UUID, int]
 
 
 class SimulationWorker:
@@ -78,6 +91,23 @@ class SimulationWorker:
     def get_order_snapshot(self, run_id: UUID) -> SimulationOrdersSnapshot | None:
         with self.snapshot_lock:
             return self.order_snapshots.get(run_id)
+
+    def get_activity(
+        self, run_id: UUID, scenario: SimulationScenario
+    ) -> SimulationRunActivity | None:
+        with self.snapshot_lock:
+            operations = self.snapshots.get(run_id)
+            orders = self.order_snapshots.get(run_id)
+        if operations is None or orders is None:
+            return None
+        return build_run_activity(
+            scenario,
+            operations.elapsed_seconds,
+            orders.orders,
+            operations.stores,
+            orders.stock_out_counts,
+            orders.dispatch_alerts,
+        )
 
     def request_stop(self, run_id: UUID) -> None:
         with self.snapshot_lock:
@@ -239,6 +269,7 @@ class SimulationWorker:
                     if offset > last_metrics:
                         self.save_metrics(session, engine)
                     run.delivered_order_outcomes = self.order_outcomes(engine)
+                    run.analytics_summary = self.final_activity(engine)
                     return
                 if run.status != SimulationRunStatus.RUNNING:
                     return
@@ -276,6 +307,7 @@ class SimulationWorker:
                     )
                 if completed:
                     run.delivered_order_outcomes = self.order_outcomes(engine)
+                    run.analytics_summary = self.final_activity(engine)
                     run.status = SimulationRunStatus.COMPLETED
                     now = utc_now()
                     run.ended_at = max(now, run.started_at or now)
@@ -339,6 +371,22 @@ class SimulationWorker:
             for key, value in delivered_outcomes(engine.placed.values(), engine.first_etas).items()
         }
 
+    @staticmethod
+    def final_activity(engine: SimulationEngine) -> dict:
+        report = build_run_activity(
+            engine.scenario,
+            int(engine.now),
+            engine.placed.values(),
+            engine.data.stores.values(),
+            {
+                store_id: sum(quantity == 0 for quantity in stock.values())
+                for store_id, stock in engine.available_stock().items()
+            },
+            engine.overflow.alerts if engine.overflow else (),
+        )
+        report.demand_cells = demand_cells(engine.grid, engine.demand_counts)
+        return report.model_dump(mode="json")
+
     def publish_snapshot(
         self,
         engine: SimulationEngine,
@@ -392,9 +440,7 @@ class SimulationWorker:
             active = order.status in ACTIVE_STATUSES
             eta_at = engine.first_etas.get(order.id) if active else None
             eta_seconds = (
-                max(0.0, (eta_at - simulation_time).total_seconds())
-                if eta_at is not None
-                else None
+                max(0.0, (eta_at - simulation_time).total_seconds()) if eta_at is not None else None
             )
             row = OrderResponse(
                 id=order.id,
@@ -404,8 +450,7 @@ class SimulationWorker:
                 customer_location=Coordinate.model_validate(order.customer_location),
                 delivery_address_label=order.delivery_address_label,
                 items=[
-                    OrderItem.model_validate(item, from_attributes=True)
-                    for item in order.items
+                    OrderItem.model_validate(item, from_attributes=True) for item in order.items
                 ],
                 placed_at=order.placed_at,
                 sla_deadline_at=order.sla_deadline_at,
@@ -416,8 +461,11 @@ class SimulationWorker:
                 predicted_eta_at=eta_at,
                 eta_seconds=eta_seconds,
                 eta_status=(
-                    EtaStatus.AVAILABLE if eta_at is not None
-                    else EtaStatus.PENDING if active else EtaStatus.UNAVAILABLE
+                    EtaStatus.AVAILABLE
+                    if eta_at is not None
+                    else EtaStatus.PENDING
+                    if active
+                    else EtaStatus.UNAVAILABLE
                 ),
                 delivered_at=order.delivered_at,
                 is_simulated=order.is_simulated,
@@ -437,6 +485,9 @@ class SimulationWorker:
             for area in engine.service_areas
         ]
         routes = [trip.dispatch.route for trip in engine.trips.values()]
+        dispatch_alerts = list(engine.overflow.alerts) if engine.overflow else []
+        sku_names = PRODUCT_NAMES if engine.scenario.preset == "simulation_2" else {}
+        current_stock = engine.available_stock()
         snapshot = SimulationOperationsResponse(
             run_id=engine.run_id,
             elapsed_seconds=elapsed_seconds,
@@ -449,6 +500,10 @@ class SimulationWorker:
             orders=orders,
             routes=routes,
             service_areas=service_areas,
+            dispatch_alerts=dispatch_alerts,
+            sku_names=sku_names,
+            store_inventory=current_stock if sku_names else {},
+            demand_cells=demand_cells(engine.grid, engine.demand_counts),
             geo_grid_cells=occupied_cells(
                 stores,
                 riders,
@@ -463,7 +518,9 @@ class SimulationWorker:
         delivery = (
             prior.metrics
             if prior is not None and prior.metrics.delivered_order_count == delivered_count
-            else engine.kpis() if delivered_count else None
+            else engine.kpis()
+            if delivered_count
+            else None
         )
         busy_count = sum(rider.status in WORKING for rider in riders)
         available_count = sum(rider.status == RiderStatus.AVAILABLE for rider in riders)
@@ -488,6 +545,13 @@ class SimulationWorker:
             engine.settings.sla_at_risk_window_seconds,
             tuple(reversed(order_rows)),
             metrics,
+            tuple(dispatch_alerts),
+            sku_names,
+            {rider.id: rider.name for rider in riders} if sku_names else {},
+            {
+                store_id: sum(quantity == 0 for quantity in stock.values())
+                for store_id, stock in current_stock.items()
+            },
         )
         with self.snapshot_lock:
             self.snapshots[engine.run_id] = snapshot

@@ -54,8 +54,10 @@ import { LiveMap } from '../live-map/LiveMap';
 import {
   LIVE_SIMULATION_SECONDS_PER_WALL_SECOND,
   liveDemandProfile,
+  simulation2Request,
 } from '../simulation/playback';
 import { stopSimulationRun } from '../simulation/stopRun';
+import { FlowButtonContent } from '../../app/FlowButtonContent';
 
 type Summary = components['schemas']['DashboardSummaryResponse'];
 type OrderRecord = components['schemas']['Order'];
@@ -982,7 +984,7 @@ export function Overview() {
     };
   }, [polledRunId, polledRunStatus]);
 
-  async function startSimulation() {
+  async function startSimulation(preset: 'default' | 'simulation_2' = 'default') {
     if (startLock.current) return;
     startLock.current = true;
     setStarting(true);
@@ -990,7 +992,10 @@ export function Overview() {
     try {
       const { data: run } = await apiClient.POST('/api/v1/simulations', {
         params: { query: { mode: 'optimized' } },
-        body: {
+        body: preset === 'simulation_2'
+          ? simulation2Request
+          : {
+          preset: 'default',
           name: 'Bengaluru Live Control Room',
           store_count: 3,
           rider_count: 12,
@@ -1199,25 +1204,44 @@ export function Overview() {
               <motion.button
                 type="button"
                 className="start-live-button stop-live-button"
+                data-flow-action
+                data-button-tone="danger"
                 disabled={stopping}
                 onClick={() => void stopSimulation()}
               >
-                <Square size={16} fill="currentColor" aria-hidden="true" />
-                <span>{stopping ? 'Stopping simulation' : 'Stop simulation'}</span>
+                <FlowButtonContent icon={<Square size={16} fill="currentColor" />}>
+                  {stopping ? 'Stopping simulation' : 'Stop simulation'}
+                </FlowButtonContent>
               </motion.button>
             ) : (
               <motion.button
                 type="button"
                 className="start-live-button"
+                data-flow-action
                 disabled={starting || stopping}
                 onClick={() => void startSimulation()}
                 whileTap={reduce || starting ? undefined : { scale: 0.985 }}
               >
-                {starting
-                  ? <RefreshCw size={18} className="control-spin" aria-hidden="true" />
-                  : <Play size={18} fill="currentColor" aria-hidden="true" />}
-                <span>{starting ? 'Initializing' : 'Start live simulation'}</span>
+                <FlowButtonContent icon={starting
+                  ? <RefreshCw size={18} className="control-spin" />
+                  : <Play size={18} fill="currentColor" />}
+                >
+                  {starting ? 'Initializing' : 'Start live simulation'}
+                </FlowButtonContent>
               </motion.button>
+            )}
+
+            {!active && (
+              <button
+                className="button"
+                data-flow-action
+                data-button-tone="primary"
+                type="button"
+                disabled={starting || stopping}
+                onClick={() => void startSimulation('simulation_2')}
+              >
+                <FlowButtonContent>Start Simulation 2</FlowButtonContent>
+              </button>
             )}
 
             {activeRun && (
@@ -1241,6 +1265,12 @@ export function Overview() {
                     <small>delivered</small>
                   </span>
                 </div>
+                {activeRun.scenario?.preset === 'simulation_2' && (
+                  <div className="filters">
+                    <Link to={`/orders?run_id=${activeRun.id}`}>Simulation 2 orders</Link>
+                    <Link to={`/stores?run_id=${activeRun.id}`}>Simulation 2 stores</Link>
+                  </div>
+                )}
                 <span className="control-run-id mono" title={activeRun.id}>
                   RUN {activeRun.id.slice(0, 8)}
                 </span>

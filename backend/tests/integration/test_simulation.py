@@ -1,15 +1,22 @@
 from datetime import datetime
+from itertools import combinations
 from time import monotonic, sleep
 from uuid import UUID, uuid4
 
 from sqlalchemy.orm import Session
 
 from app.models.simulation import SimulationRun, SimulationScenario
+from app.optimization.geo_utils import distance_meters
+from app.schemas.common import Coordinate
+from app.schemas.operations import SimulationServiceArea
 from app.simulation.engine import timestamp
+from app.simulation.service_areas import owning_store
+from app.simulation.simulation_2_catalog import PRODUCT_PRICES_INR
 
 PREFIX = "/api/v1"
 RUNS = f"{PREFIX}/simulations"
 COMPARISON = f"{PREFIX}/analytics/comparison"
+MAP_HISTORY = f"{PREFIX}/map/simulation-history"
 PAYLOAD = {
     "name": "Paired integration run",
     "random_seed": 42,
@@ -70,6 +77,7 @@ def test_paired_runs_history_metrics_and_comparison(client, db_engine):
     response = client.get(COMPARISON, params=query)
     assert response.status_code == 200, response.text
     result = response.json()
+    assert client.get(f"{RUNS}/{optimized_id}/comparison").json() == result
     assert result["baseline"] == before["kpi_summary"]
     assert result["optimized"] == after["kpi_summary"]
     matched = result["matched_deliveries"]
@@ -105,6 +113,13 @@ def test_paired_runs_history_metrics_and_comparison(client, db_engine):
         assert row.random_seed == source.random_seed == 42
         assert row.algorithm_version == source.algorithm_version == after["algorithm_version"]
         assert row.scenario_config_snapshot == source.config_snapshot == after["scenario"]
+    optimized_history = client.get(MAP_HISTORY, params={"run_id": optimized_id}).json()
+    with Session(db_engine) as session, session.begin():
+        row = session.get(SimulationRun, UUID(optimized_id))
+        row.analytics_summary = None
+    replayed = client.get(MAP_HISTORY, params={"run_id": optimized_id}).json()
+    assert replayed["demand_cells"] == optimized_history["demand_cells"]
+    assert replayed["placed_order_count"] == optimized_history["placed_order_count"]
 
 
 def test_live_disruptions_publish_only_visible_committed_records(client):
@@ -184,9 +199,7 @@ def test_orders_and_live_metrics_follow_running_simulation(client):
         client,
         simulation_seconds_per_wall_second=600,
         scheduled_disruptions=[],
-        demand_profile=[
-            {"starts_at_seconds": 0, "ends_at_seconds": 3600, "demand_multiplier": 1}
-        ],
+        demand_profile=[{"starts_at_seconds": 0, "ends_at_seconds": 3600, "demand_multiplier": 1}],
     )
     url = f"{RUNS}/{run['id']}"
     active_ids = set()
@@ -194,7 +207,8 @@ def test_orders_and_live_metrics_follow_running_simulation(client):
     saw_live_delivery = False
     deadline = monotonic() + 15
     while monotonic() < deadline:
-        detail = client.get(url).json()
+        report = client.get(f"{url}/analytics").json()
+        detail = report["run"]
         assert detail["status"] != "failed"
         result = client.get(f"{url}/orders", params={"page_size": 100})
         if result.status_code == 200:
@@ -204,7 +218,11 @@ def test_orders_and_live_metrics_follow_running_simulation(client):
             )
             delivered_ids.update(order["id"] for order in orders if order["status"] == "delivered")
         if detail["status"] == "running" and detail["live_metrics"]:
-            saw_live_delivery |= detail["live_metrics"]["delivered_order_count"] > 0
+            saw_live_delivery |= (
+                detail["live_metrics"]["delivered_order_count"] > 0
+                and report["activity"] is not None
+                and report["activity"]["order_counts"].get("delivered", 0) > 0
+            )
         if detail["status"] == "completed" and result.is_success:
             break
         sleep(0.04)
@@ -229,9 +247,7 @@ def test_stopping_a_run_preserves_its_partial_results_and_halts_the_clock(client
         client,
         simulation_seconds_per_wall_second=240,
         scheduled_disruptions=[],
-        demand_profile=[
-            {"starts_at_seconds": 0, "ends_at_seconds": 3600, "demand_multiplier": 1}
-        ],
+        demand_profile=[{"starts_at_seconds": 0, "ends_at_seconds": 3600, "demand_multiplier": 1}],
     )
     url = f"{RUNS}/{main['id']}"
     wait_for_status(client, main["id"], "running")
@@ -252,9 +268,18 @@ def test_stopping_a_run_preserves_its_partial_results_and_halts_the_clock(client
         raise AssertionError("No live deliveries before stopping")
 
     fleet = run["live_metrics"]
-    assert sum(fleet[key] for key in (
-        "available_rider_count", "busy_rider_count", "on_break_rider_count", "offline_rider_count"
-    )) == PAYLOAD["rider_count"]
+    assert (
+        sum(
+            fleet[key]
+            for key in (
+                "available_rider_count",
+                "busy_rider_count",
+                "on_break_rider_count",
+                "offline_rider_count",
+            )
+        )
+        == PAYLOAD["rider_count"]
+    )
     on_duty = fleet["available_rider_count"] + fleet["busy_rider_count"]
     if on_duty:
         busy_share = 100 * fleet["busy_rider_count"] / on_duty
@@ -283,12 +308,145 @@ def test_stopping_a_run_preserves_its_partial_results_and_halts_the_clock(client
     delivered = client.get(f"{url}/orders", params={"status": "delivered"}).json()
     assert delivered["total"] == saved["delivered_order_count"] > 0
     assert client.get(url).json()["status"] == "cancelled"
+    history = client.get(MAP_HISTORY).json()
+    assert history["run_id"] == main["id"]
+    assert history["status"] == "cancelled"
+    assert history["placed_order_count"] >= delivered["total"]
+
+
+def test_simulation_2_fulfills_twenty_orders_and_exposes_both_alert_streams(client, db_engine):
+    run = create(client, preset="simulation_2", simulation_seconds_per_wall_second=900)
+    run_id = run["id"]
+    url = f"{RUNS}/{run_id}"
+    complete = wait_for_status(client, run_id, "completed")
+    assert complete["scenario"]["preset"] == "simulation_2"
+    assert complete["kpi_summary"]["delivered_order_count"] == 20
+    deadline = monotonic() + 5
+    while monotonic() < deadline:
+        orders = client.get(f"{url}/orders", params={"status": "delivered"}).json()
+        if orders["total"] == 20:
+            break
+        sleep(0.04)
+    else:
+        raise AssertionError("The final order snapshot did not arrive")
+    snapshot = client.get(f"{url}/operations").json()
+    assert len(snapshot["service_areas"]) == len(snapshot["stores"]) == 3
+    assortments = [set(stock) for stock in snapshot["store_inventory"].values()]
+    assert len({frozenset(skus) for skus in assortments}) == 3
+    assert len(set.intersection(*assortments)) == 9
+    assert (
+        snapshot["sku_names"]["SKU-012"]
+        == orders["sku_names"]["SKU-012"]
+        == "Alphonso Mangoes (1 kg)"
+    )
+    assert set(orders["rider_names"].values()) == {rider["name"] for rider in snapshot["riders"]}
+    assert len(orders["rider_names"]) == 6
+    assert "Kavya Reddy" in orders["rider_names"].values()
+    areas = [SimulationServiceArea.model_validate(area) for area in snapshot["service_areas"]]
+    addresses = {area.store_id: [] for area in areas}
+    for order in orders["items"]:
+        location = Coordinate.model_validate(order["customer_location"])
+        owner = owning_store(location, areas)
+        assert owner in addresses
+        addresses[owner].append(location)
+    assert sorted(map(len, addresses.values())) == [5, 7, 8]
+    for locations in addresses.values():
+        assert all(distance_meters(a, b) > 1500 for a, b in combinations(locations, 2))
+
+    alerts = orders["dispatch_alerts"]
+    assert {alert["reason"] for alert in alerts} >= {
+        "insufficient_stock",
+        "store_capacity",
+        "rider_capacity",
+    }
+    actual_stores = {order["id"]: order["assigned_store_id"] for order in orders["items"]}
+    assert all(actual_stores[alert["order_id"]] == alert["assigned_store_id"] for alert in alerts)
+    stock_alert = next(alert for alert in alerts if alert["reason"] == "insufficient_stock")
+    assert (
+        stock_alert["order_code"]
+        and stock_alert["store_name"] != stock_alert["assigned_store_name"]
+    )
+    assert stock_alert["stock_shortfalls"] == [
+        {
+            "sku_id": "SKU-012",
+            "product_name": "Alphonso Mangoes (1 kg)",
+            "requested_quantity": 1,
+            "available_quantity": 0,
+            "is_carried": True,
+        }
+    ]
+    overload = next(
+        alert for alert in snapshot["dispatch_alerts"] if alert["kind"] == "rider_overload"
+    )
+    assert overload["store_name"]
+    assert len(overload["riders_at_capacity"]) == 2
+    assert set(overload["riders_at_capacity"]) <= set(orders["rider_names"].values())
+
+    report = client.get(f"{url}/analytics").json()
+    activity = report["activity"]
+    sales = sum(
+        PRODUCT_PRICES_INR[item["sku_id"]] * item["quantity"]
+        for order in orders["items"]
+        for item in order["items"]
+    )
+    assert activity["elapsed_seconds"] == 7200
+    assert activity["order_counts"] == {"delivered": 20}
+    assert activity["delivered_unit_count"] == 20
+    assert activity["gross_sales_inr"] == sales
+    assert activity["average_order_value_inr"] == sales / 20
+    assert activity["reassigned_delivered_order_count"] == len(alerts)
+    assert sum(bucket["placed_order_count"] for bucket in activity["buckets"]) == 20
+    assert sum(bucket["delivered_order_count"] for bucket in activity["buckets"]) == 20
+    assert sum(bucket["gross_sales_inr"] for bucket in activity["buckets"]) == sales
+    assert sum(store["delivered_order_count"] for store in activity["stores"]) == 20
+    assert sum(store["gross_sales_inr"] for store in activity["stores"]) == sales
+    assert client.get(f"{url}/comparison").json() is None
+    history = client.get(MAP_HISTORY).json()
+    assert history["run_id"] == run_id
+    assert history["placed_order_count"] == 20
+    assert sum(cell["order_count"] for cell in history["demand_cells"]) == 20
+    assert len(history["stores"]) == len(history["service_areas"]) == 3
+    assert history["demand_cells"] == activity["demand_cells"]
+    assert snapshot["demand_cells"] == history["demand_cells"]
+    with Session(db_engine) as session, session.begin():
+        row = session.get(SimulationRun, UUID(run_id))
+        assert row.analytics_summary == activity
+        row.analytics_summary = {
+            key: value for key, value in activity.items() if key != "demand_cells"
+        }
+    assert client.get(MAP_HISTORY, params={"run_id": run_id}).json() == history
+
+    next_run = create(
+        client, preset="simulation_2", random_seed=43, simulation_seconds_per_wall_second=15
+    )
+    next_id = next_run["id"]
+    wait_for_status(client, next_id, "running")
+    current = client.get(MAP_HISTORY, params={"prefer_running": True}).json()
+    assert current["run_id"] == next_id
+    assert current["demand_cells"] == []
+    assert client.get(MAP_HISTORY).json()["run_id"] == run_id
+    deadline = monotonic() + 5
+    while monotonic() < deadline:
+        snapshot = client.get(f"{RUNS}/{next_id}/operations")
+        if snapshot.is_success:
+            placed = sum(cell["order_count"] for cell in snapshot.json()["demand_cells"])
+            if placed:
+                break
+        sleep(0.04)
+    else:
+        raise AssertionError("The new run did not publish its first order placement")
+    assert placed < 20
+    assert client.post(f"{RUNS}/{next_id}/stop").status_code == 200
 
 
 def test_missing_runs_and_invalid_config(client):
     missing = uuid4()
+    assert client.get(MAP_HISTORY).json() is None
+    assert client.get(MAP_HISTORY, params={"run_id": missing}).status_code == 404
     assert client.get(f"{RUNS}/{missing}").status_code == 404
     assert client.get(f"{RUNS}/{missing}/metrics").status_code == 404
+    assert client.get(f"{RUNS}/{missing}/analytics").status_code == 404
+    assert client.get(f"{RUNS}/{missing}/comparison").status_code == 404
     assert client.get(f"{RUNS}/{missing}/orders").status_code == 404
     assert client.post(f"{RUNS}/{missing}/stop").status_code == 404
     assert (

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, SlidersHorizontal } from 'lucide-react';
 import { ApiRequestError, apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
@@ -12,6 +12,8 @@ import {
   timestamp,
 } from '../../app/ui';
 import type { components, operations } from '../../types/api';
+import { DispatchAlerts } from '../simulation/DispatchAlerts';
+import { OrderCard } from './OrderCard';
 import { PlaceOrder } from './PlaceOrder';
 
 type Order = components['schemas']['Order'];
@@ -37,7 +39,13 @@ const SLA_STATES = [
 ] as const satisfies readonly components['schemas']['SlaState'][];
 const PAGE_SIZE = 25;
 type OrderSource = 'auto' | 'all' | 'live' | 'simulation';
-type OrderResult = OrderPage & { runId?: string; simulationTime?: string };
+type OrderResult = OrderPage & {
+  runId?: string;
+  simulationTime?: string;
+  dispatch_alerts?: components['schemas']['SimulationDispatchAlert'][];
+  sku_names?: Record<string, string>;
+  rider_names?: Record<string, string>;
+};
 
 function Countdown({ order, simulationTime }: { order: Order; simulationTime?: string }) {
   const [now, setNow] = useState(Date.now);
@@ -77,10 +85,16 @@ export function OrdersTable({
   orders,
   runId,
   simulationTime,
+  skuNames,
+  riderNames,
+  onOpenOrder,
 }: {
   orders: Order[];
   runId?: string;
   simulationTime?: string;
+  skuNames?: Record<string, string>;
+  riderNames?: Record<string, string>;
+  onOpenOrder?: (order: Order) => void;
 }) {
   const runQuery = runId ? `&run_id=${runId}` : '';
   return (
@@ -113,13 +127,22 @@ export function OrdersTable({
                 <Link
                   className="entity-link mono"
                   to={`/orders?order_id=${order.id}${runQuery}`}
+                  aria-haspopup={onOpenOrder ? 'dialog' : undefined}
+                  onClick={(event) => {
+                    if (!onOpenOrder || event.button !== 0 ||
+                      event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+                    event.preventDefault();
+                    onOpenOrder(order);
+                  }}
                 >
                   {order.order_code}
                 </Link>
               </td>
               <td>{order.delivery_address_label}</td>
-              <td className="mono">
-                {order.items.reduce((sum, item) => sum + item.quantity, 0)}
+              <td>
+                {skuNames && Object.keys(skuNames).length
+                  ? order.items.map((item) => `${item.quantity} × ${skuNames[item.sku_id] ?? item.sku_id}`).join(', ')
+                  : order.items.reduce((sum, item) => sum + item.quantity, 0)}
               </td>
               <td>
                 <Status value={order.status} />
@@ -139,7 +162,9 @@ export function OrdersTable({
               </td>
               <td>
                 {runId ? (
-                  <span className="mono">{order.assigned_rider_id?.slice(0, 8) ?? '\u2014'}</span>
+                  <span>{order.assigned_rider_id
+                    ? riderNames?.[order.assigned_rider_id] ?? order.assigned_rider_id.slice(0, 8)
+                    : '\u2014'}</span>
                 ) : (
                   <EntityLink
                     path={`/riders/${order.assigned_rider_id}`}
@@ -180,11 +205,13 @@ export function Orders({
   orderId: string | null;
   runId?: string | null;
 }) {
+  const navigate = useNavigate();
   const [source, setSource] = useState<OrderSource>('auto');
   const [filters, setFilters] = useState<Query>({ page: 1 });
   const [zoneInput, setZoneInput] = useState('');
   const [placing, setPlacing] = useState(false);
   const [formMounted, setFormMounted] = useState(false);
+  const [openedOrder, setOpenedOrder] = useState<Order>();
 
   const discoverRun = !linkedRunId && !orderId && (source === 'auto' || source === 'simulation');
   const loadRun = useCallback(async (signal: AbortSignal) => {
@@ -251,13 +278,16 @@ export function Orders({
 
   const snapshot = useSnapshot(runId ? 'simulation' : 'orders', load, runId ? 1_000 : undefined);
   const results = snapshot?.data ?? snapshot?.previousData;
+  const selectedOrderId = openedOrder?.id ?? orderId;
+  const selectedOrder = results?.items.find((order) => order.id === selectedOrderId) ?? openedOrder;
+  const ordersPath = linkedRunId ? `/orders?run_id=${linkedRunId}` : '/orders';
   const update = (query: Query) =>
     setFilters((current) => ({ ...current, ...query, page: 1 }));
   return (
     <>
       <div className="toolbar">
         {orderId ? (
-          <Link className="button" to={linkedRunId ? `/orders?run_id=${linkedRunId}` : "/orders"}>
+          <Link className="button" to={ordersPath}>
             All orders
           </Link>
         ) : (
@@ -360,6 +390,7 @@ export function Orders({
           description={requestErrorDescription(snapshot.error, 'orders')}
         />
       )}
+      <DispatchAlerts key={results?.runId} title="Order reassignment alerts" alerts={results?.dispatch_alerts} />
       <section className="panel table-panel orders-table-panel">
         <div className="panel-header screen-data-heading">
           <div>
@@ -384,6 +415,9 @@ export function Orders({
           orders={results?.items ?? []}
           runId={results?.runId}
           simulationTime={results?.simulationTime}
+          skuNames={results?.sku_names}
+          riderNames={results?.rider_names}
+          onOpenOrder={setOpenedOrder}
         />
         {!snapshot && (
           <p className="notice" role="status">
@@ -404,6 +438,21 @@ export function Orders({
       </section>
       {formMounted && (
         <PlaceOrder open={placing} close={() => setPlacing(false)} />
+      )}
+      {selectedOrder && (
+        <OrderCard
+          key={selectedOrder.id}
+          order={selectedOrder}
+          runId={results?.runId}
+          skuNames={results?.sku_names}
+          riderName={selectedOrder.assigned_rider_id
+            ? results?.rider_names?.[selectedOrder.assigned_rider_id]
+            : undefined}
+          onClose={() => {
+            setOpenedOrder(undefined);
+            if (orderId) navigate(ordersPath, { replace: true });
+          }}
+        />
       )}
     </>
   );

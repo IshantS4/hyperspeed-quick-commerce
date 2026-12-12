@@ -1,18 +1,32 @@
 from typing import Annotated, Literal
+from uuid import UUID
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.api.v1.params import AppSettings, MapViewport
 from app.core.database import DatabaseSession
+from app.core.errors import NOT_FOUND_RESPONSE
 from app.repositories.operations import Viewport
 from app.schemas.operations import (
     DashboardSummaryResponse,
     DashboardTrendResponse,
     MapOperationsResponse,
+    SimulationMapHistory,
 )
 from app.services.operations import dashboard_summary, dashboard_trend, map_snapshot
+from app.services.simulation_map import map_history
 
 router = APIRouter(tags=["operations"])
+
+
+@router.get("/map/simulation-history", responses=NOT_FOUND_RESPONSE)
+def get_simulation_map_history(
+    session: DatabaseSession, run_id: UUID | None = None, prefer_running: bool = False
+) -> SimulationMapHistory | None:
+    try:
+        return map_history(session, run_id, prefer_running=prefer_running)
+    except LookupError as exc:
+        raise HTTPException(404) from exc
 
 
 @router.get("/dashboard/summary")

@@ -14,9 +14,11 @@ from app.schemas.simulation import (
     DisruptionEvent,
     DisruptionRequest,
     KpiSnapshot,
+    SimulationAnalyticsResponse,
     SimulationCreateRequest,
     SimulationOrdersResponse,
     SimulationRun,
+    SimulationRunActivity,
 )
 from app.services import simulation as service
 
@@ -65,7 +67,8 @@ def attach_live_metrics(request: Request, run: SimulationRun) -> SimulationRun:
     worker = getattr(request.app.state, "simulation_worker", None)
     snapshot = worker.get_order_snapshot(run.id) if worker is not None else None
     if snapshot is not None and run.status in (
-        SimulationRunStatus.RUNNING, SimulationRunStatus.CANCELLED
+        SimulationRunStatus.RUNNING,
+        SimulationRunStatus.CANCELLED,
     ):
         run.live_metrics = snapshot.metrics
     return run
@@ -111,6 +114,34 @@ def get_simulation_metrics(
 ) -> PaginationEnvelope[KpiSnapshot]:
     try:
         return service.get_metrics(session, run_id, pagination)
+    except LookupError as exc:
+        raise HTTPException(404) from exc
+
+
+@router.get("/simulations/{run_id}/analytics", responses=NOT_FOUND_RESPONSE)
+def get_simulation_analytics(
+    run_id: UUID, session: DatabaseSession, request: Request
+) -> SimulationAnalyticsResponse:
+    try:
+        row = service.read_run(session, run_id)
+        run = service.get_run(session, run_id)
+    except LookupError as exc:
+        raise HTTPException(404) from exc
+    activity = None
+    worker = getattr(request.app.state, "simulation_worker", None)
+    if row.analytics_summary is not None:
+        activity = SimulationRunActivity.model_validate(row.analytics_summary)
+    elif worker is not None and run.scenario is not None:
+        activity = worker.get_activity(run_id, run.scenario)
+    return SimulationAnalyticsResponse(run=attach_live_metrics(request, run), activity=activity)
+
+
+@router.get("/simulations/{run_id}/comparison", responses=NOT_FOUND_RESPONSE)
+def get_simulation_comparison(
+    run_id: UUID, session: DatabaseSession
+) -> AnalyticsComparisonResponse | None:
+    try:
+        return service.find_comparison(session, run_id)
     except LookupError as exc:
         raise HTTPException(404) from exc
 
@@ -164,6 +195,13 @@ def list_simulation_orders(
         page=pagination.page,
         page_size=pagination.page_size,
         simulation_time=snapshot.simulation_time,
+        sku_names=snapshot.sku_names,
+        rider_names=snapshot.rider_names,
+        dispatch_alerts=[
+            alert
+            for alert in snapshot.dispatch_alerts
+            if alert.kind == "order_reassigned" and (order_id is None or alert.order_id == order_id)
+        ],
     )
 
 

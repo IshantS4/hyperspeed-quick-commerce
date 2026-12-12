@@ -28,7 +28,7 @@ dev = ["pytest>=8,<10", "ruff>=0.11,<1", "mypy>=1.15,<2"]
 include = ["app*"]
 
 [tool.setuptools.package-data]
-"app.simulation" = ["bengaluru_service_areas.json"]
+"app.simulation" = ["bengaluru_service_areas.json", "bengaluru_simulation_2_areas.json"]
 
 [tool.ruff]
 target-version = "py311"

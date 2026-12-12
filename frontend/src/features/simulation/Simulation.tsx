@@ -1,15 +1,17 @@
 import { useCallback, useState, type FormEvent } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { apiClient } from '../../api/client';
 import { invalidate, useSnapshot } from '../../api/operationsFeed';
 import { DataState, Status, requestErrorDescription } from '../../app/ui';
+import { FlowButtonContent } from '../../app/FlowButtonContent';
 import type { components } from '../../types/api';
 import { RunHistory } from './RunHistory';
 import { stopSimulationRun } from './stopRun';
 import {
   LIVE_SIMULATION_SECONDS_PER_WALL_SECOND,
   liveDemandProfile,
+  simulation2Request,
 } from './playback';
 
 type Request = components['schemas']['SimulationCreateRequest'];
@@ -18,6 +20,7 @@ type Mode = components['schemas']['DispatchMode'];
 type Disruption = components['schemas']['DisruptionType'];
 const pageSize = 10;
 const defaults = {
+  preset: 'default',
   name: 'Bengaluru Peak Hour — Demo',
   random_seed: 42,
   store_count: 3,
@@ -113,6 +116,14 @@ export function RunProgress({
             </strong>
             <p className="muted mono wrap">{run.id}</p>
           </div>
+          <div><Link className="button" to={`/analytics?run_id=${run.id}`}>View analytics</Link></div>
+          {run.scenario?.preset === 'simulation_2' && (
+            <div className="filters">
+              <Link to={`/live-map?run_id=${run.id}`}>Simulation 2 map</Link>
+              <Link to={`/orders?run_id=${run.id}`}>Simulation 2 orders</Link>
+              <Link to={`/stores?run_id=${run.id}`}>Simulation 2 stores</Link>
+            </div>
+          )}
           <div className="run-progress">
             <progress
               aria-label="Simulation progress"
@@ -134,8 +145,8 @@ export function RunProgress({
           </p>
           {onStop && (active || run.status === 'queued') && (
             <div>
-              <button type="button" disabled={stopping} onClick={onStop}>
-                {stopping ? 'Stopping simulation' : 'Stop simulation'}
+              <button type="button" data-flow-action data-button-tone="danger" disabled={stopping} onClick={onStop}>
+                <FlowButtonContent>{stopping ? 'Stopping simulation' : 'Stop simulation'}</FlowButtonContent>
               </button>
             </div>
           )}
@@ -146,7 +157,8 @@ export function RunProgress({
                 <button
                   key={type}
                   type="button"
-                  disabled={!active || injecting || stopping}
+                  disabled={!active || injecting || stopping ||
+                    (type === 'demand_surge' && run.scenario?.preset === 'simulation_2')}
                   onClick={() => onDisrupt(type)}
                 >
                   {name}
@@ -198,7 +210,7 @@ export function RunProgress({
 export function Simulation() {
   const [config, setConfig] = useState<Request>(defaults);
   const [interactive, setInteractive] = useState(true);
-  const [starting, setStarting] = useState<Mode>();
+  const [starting, setStarting] = useState<Mode | 'simulation_2'>();
   const [injecting, setInjecting] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [stoppedRun, setStoppedRun] = useState<Run>();
@@ -246,16 +258,19 @@ export function Simulation() {
   async function launch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    const simulation2 = submitter?.getAttribute('value') === 'simulation_2';
     const mode =
       submitter?.getAttribute('value') === 'baseline'
         ? 'baseline'
         : 'optimized';
     setCreateError('');
-    setStarting(mode);
+    setStarting(simulation2 ? 'simulation_2' : mode);
     try {
       const { data } = await apiClient.POST('/api/v1/simulations', {
         params: { query: { mode } },
-        body: {
+        body: simulation2
+          ? simulation2Request
+          : {
           ...config,
           name: config.name.trim(),
           demand_profile: interactive
@@ -401,8 +416,11 @@ export function Simulation() {
               rider.
             </p>
             <div className="filters">
-              <button type="submit" value="baseline" disabled={!!starting}>
-                {starting === 'baseline' ? 'Launching…' : 'Run baseline'}
+              <button type="submit" value="simulation_2" data-flow-action data-button-tone="primary" formNoValidate disabled={!!starting}>
+                <FlowButtonContent>{starting === 'simulation_2' ? 'Launching…' : 'Run Simulation 2'}</FlowButtonContent>
+              </button>
+              <button type="submit" value="baseline" data-flow-action disabled={!!starting}>
+                <FlowButtonContent>{starting === 'baseline' ? 'Launching…' : 'Run baseline'}</FlowButtonContent>
               </button>
               <button
                 type="submit"
@@ -410,12 +428,9 @@ export function Simulation() {
                 className="primary flow-button"
                 disabled={!!starting}
               >
-                <span className="flow-button-label">
+                <FlowButtonContent>
                   {starting === 'optimized' ? 'Launching…' : 'Run optimized'}
-                </span>
-                <span className="flow-button-arrow" aria-hidden="true">
-                  <ArrowRight size={15} />
-                </span>
+                </FlowButtonContent>
               </button>
             </div>
             {createError && (

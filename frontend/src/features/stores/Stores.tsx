@@ -5,27 +5,42 @@ import { useSnapshot } from '../../api/operationsFeed';
 import {
   Capacity,
   DataState,
+  Overlay,
   Pager,
   Status,
   requestErrorDescription,
   timestamp,
 } from '../../app/ui';
 
-export function Stores({ storeId }: { storeId?: string }) {
+import { DispatchAlerts } from '../simulation/DispatchAlerts';
+import { useSimulationOperations } from '../simulation/useSimulationOperations';
+
+export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runId?: string | null }) {
   const [page, setPage] = useState(1);
+  const [inventoryStoreId, setInventoryStoreId] = useState<string>();
+  const { runId, operations: simulation } = useSimulationOperations(linkedRunId, !storeId);
+  const simulationStores = simulation?.data?.stores;
+  const storeInventory = simulation?.data?.store_inventory;
+  const stock = inventoryStoreId ? storeInventory?.[inventoryStoreId] : undefined;
+  const inventoryStore = simulationStores?.find((store) => store.id === inventoryStoreId);
+  const showSimulationInventory = Boolean(storeInventory && Object.keys(storeInventory).length);
+  const isSimulation = Boolean(linkedRunId || simulationStores);
+  const overloadAlerts = simulation?.data?.dispatch_alerts?.filter(
+    (alert) => alert.kind === 'rider_overload' && (!storeId || storeId === alert.store_id),
+  );
   const load = useCallback(
     async (signal: AbortSignal) =>
-      (
+      isSimulation ? undefined : (
         await apiClient.GET('/api/v1/stores', {
           signal,
           params: { query: { page, page_size: 25 } },
         })
       ).data,
-    [page],
+    [isSimulation, page],
   );
   const loadDetail = useCallback(
     async (signal: AbortSignal) =>
-      storeId
+      storeId && !isSimulation
         ? (
             await apiClient.GET('/api/v1/stores/{store_id}', {
               signal,
@@ -33,15 +48,26 @@ export function Stores({ storeId }: { storeId?: string }) {
             })
           ).data
         : undefined,
-    [storeId],
+    [isSimulation, storeId],
   );
   const listing = useSnapshot('stores', load);
   const detail = useSnapshot('stores', loadDetail);
-  const stores = listing?.data;
+  const visibleSimulationStores = simulationStores?.filter((store) => !storeId || store.id === storeId);
+  const stores = isSimulation
+    ? visibleSimulationStores && { items: visibleSimulationStores, total: visibleSimulationStores.length }
+    : listing?.data;
 
   return (
     <div className="stack">
-      {storeId && (
+      <DispatchAlerts key={runId} title="Rider overload alerts" alerts={overloadAlerts} />
+      {isSimulation && simulation?.error && (
+        <DataState
+          kind="error"
+          title="Simulation stores are unavailable"
+          description={requestErrorDescription(simulation.error, 'simulation stores')}
+        />
+      )}
+      {storeId && !isSimulation && (
         <section className="panel" aria-label="Store inventory">
           <div className="panel-header">
             <h2>{detail?.data?.name ?? 'Store inventory'}</h2>
@@ -119,7 +145,7 @@ export function Stores({ storeId }: { storeId?: string }) {
         <div className="panel-header screen-data-heading">
           <div>
             <span className="screen-section-kicker">STORE NETWORK</span>
-            <h2>Dark stores</h2>
+            <h2>{isSimulation ? 'Simulation dark stores' : 'Dark stores'}</h2>
             <p>
               {stores
                 ? `${stores.total} ${stores.total === 1 ? 'location' : 'locations'} registered`
@@ -142,7 +168,7 @@ export function Stores({ storeId }: { storeId?: string }) {
                 <th>Status</th>
                 <th>Load / capacity</th>
                 <th>Mode</th>
-                <th>Inventory</th>
+                {(!isSimulation || showSimulationInventory) && <th>Inventory</th>}
               </tr>
             </thead>
             <tbody>
@@ -166,22 +192,31 @@ export function Stores({ storeId }: { storeId?: string }) {
                       value={store.is_simulated ? 'simulation' : 'live'}
                     />
                   </td>
-                  <td>
-                    <Link className="entity-link" to={`/stores/${store.id}`}>
-                      View stock
-                    </Link>
-                  </td>
+                  {showSimulationInventory && (
+                    <td>
+                      <button type="button" className="entity-link" onClick={() => setInventoryStoreId(store.id)}>
+                        View stock
+                      </button>
+                    </td>
+                  )}
+                  {!isSimulation && (
+                    <td>
+                      <Link className="entity-link" to={`/stores/${store.id}`}>
+                        View stock
+                      </Link>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {!listing && (
+        {(isSimulation ? !simulation : !listing) && (
           <p className="notice" role="status">
             Loading stores…
           </p>
         )}
-        {listing?.error && (
+        {!isSimulation && listing?.error && (
           <DataState
             kind="error"
             compact
@@ -192,15 +227,37 @@ export function Stores({ storeId }: { storeId?: string }) {
         {stores?.items.length === 0 && (
           <p className="notice">No stores found.</p>
         )}
-        {stores && (
+        {!isSimulation && listing?.data && (
           <Pager
-            page={stores.page}
-            size={stores.page_size}
-            total={stores.total}
+            page={listing.data.page}
+            size={listing.data.page_size}
+            total={listing.data.total}
             change={setPage}
           />
         )}
       </section>
+      <Overlay
+        open={Boolean(stock && inventoryStore)}
+        close={() => setInventoryStoreId(undefined)}
+        title={inventoryStore ? `${inventoryStore.name} inventory` : 'Store inventory'}
+      >
+        {stock && (
+          <div className="table-scroll">
+            <table aria-label="Simulation store stock">
+              <thead><tr><th>Product</th><th>Available</th><th>Stock</th></tr></thead>
+              <tbody>
+                {Object.entries(stock).map(([sku, quantity]) => (
+                  <tr key={sku}>
+                    <td title={sku}>{simulation?.data?.sku_names?.[sku] ?? sku}</td>
+                    <td className="mono">{quantity}</td>
+                    <td><Status value={quantity === 0 ? 'stock_out' : 'in_stock'} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Overlay>
     </div>
   );
 }

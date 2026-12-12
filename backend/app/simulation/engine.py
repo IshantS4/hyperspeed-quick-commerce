@@ -45,6 +45,7 @@ from app.services.dispatch_service import DispatchCycle
 from app.services.dispatch_snapshot import DispatchSnapshot
 
 from .generator import SIMULATION_START, ScenarioGenerator, entity_id
+from .overflow import OverflowDispatch
 from .planning import PlanningMeasurement, SimulationRouting, plan
 from .service_areas import owning_store, scenario_service_areas
 from .trips import Trip, TripStop
@@ -121,7 +122,13 @@ class SimulationEngine:
         self.sequence = count()
         self.pending: dict[UUID, Order] = {}
         self.placed: dict[UUID, Order] = {}
+        self.demand_counts: Counter[tuple[int, int]] = Counter()
         self.service_areas = scenario_service_areas(scenario)
+        self.overflow = (
+            OverflowDispatch(run_id, list(self.data.stores), list(self.data.riders.values()))
+            if scenario.preset == "simulation_2"
+            else None
+        )
         self.service_area_owners: dict[UUID, UUID | None] = {}
         self.clocks = {rider_id: RiderClock() for rider_id in self.data.riders}
         self.trips: dict[UUID, Trip] = {}
@@ -179,10 +186,11 @@ class SimulationEngine:
             )
 
     def arrive(self, order: Order) -> None:
+        location = Coordinate.model_validate(order.customer_location)
+        if order.id not in self.placed:
+            self.demand_counts[self.grid.cell_at(location)] += 1
         if self.service_areas:
-            self.service_area_owners[order.id] = owning_store(
-                Coordinate.model_validate(order.customer_location), self.service_areas
-            )
+            self.service_area_owners[order.id] = owning_store(location, self.service_areas)
         self.placed[order.id] = self.pending[order.id] = order
         if self.mode == DispatchMode.BASELINE or order.priority in (
             OrderPriority.HIGH,
@@ -256,24 +264,31 @@ class SimulationEngine:
             self.schedule_break(rider, self.now)
             self.free(rider)
 
-    def stock_view(self) -> dict[UUID, dict[str, InventoryItem]]:
+    def available_stock(self) -> dict[UUID, dict[str, int]]:
         hidden: dict[tuple[UUID, str], int] = {}
         for disruption in self.active.values():
             for key, quantity in disruption.withheld.items():
                 hidden[key] = max(hidden.get(key, 0), quantity)
         return {
             store_id: {
-                sku: InventoryItem(
-                    store_id=store_id,
-                    sku_id=sku,
-                    available_quantity=max(
-                        0, item.available_quantity - hidden.get((store_id, sku), 0)
-                    ),
-                    reserved_quantity=0,
-                )
+                sku: max(0, item.available_quantity - hidden.get((store_id, sku), 0))
                 for sku, item in inventory.items()
             }
             for store_id, inventory in self.data.stock.items()
+        }
+
+    def stock_view(self) -> dict[UUID, dict[str, InventoryItem]]:
+        return {
+            store_id: {
+                sku: InventoryItem(
+                    store_id=store_id,
+                    sku_id=sku,
+                    available_quantity=quantity,
+                    reserved_quantity=0,
+                )
+                for sku, quantity in inventory.items()
+            }
+            for store_id, inventory in self.available_stock().items()
         }
 
     def dispatch(self) -> None:
@@ -294,7 +309,7 @@ class SimulationEngine:
         assigned = 0
         adapted_orders: list[UUID] = []
         adapted_routes: list[UUID] = []
-        if self.pending and available:
+        if self.pending and (available or self.overflow is not None):
             stock = self.stock_view()
             snapshot = DispatchSnapshot(
                 list(self.pending.values()), self.data.stores, available, stock, []
@@ -306,7 +321,7 @@ class SimulationEngine:
                 self.config,
                 self.mode,
                 now,
-                required_store_by_order=self.service_area_owners,
+                required_store_by_order={} if self.overflow else self.service_area_owners,
             )
 
             def commit(option: RiderOption, dispatch: SimulationDispatch) -> bool:
@@ -322,6 +337,7 @@ class SimulationEngine:
                 {key: self.clocks[key].available_since for key in available},
                 commit,
                 started,
+                self.overflow,
             )
             self.measurements.append(
                 PlanningMeasurement(
@@ -358,8 +374,10 @@ class SimulationEngine:
         rider, store = option.rider, option.task.store
         route = dispatch.route
         orders = [self.pending[order_id] for order_id in route.order_ids]
-        if self.service_areas and any(
-            self.service_area_owners.get(order.id) != store.id for order in orders
+        if (
+            self.service_areas
+            and self.overflow is None
+            and any(self.service_area_owners.get(order.id) != store.id for order in orders)
         ):
             return False
         needed: Counter[str] = Counter()
@@ -595,7 +613,9 @@ class SimulationEngine:
             skus = event.sku_ids or self.generator.skus[:3]
             for store_id in stores:
                 for sku in skus:
-                    item = self.data.stock[store_id][sku]
+                    item = self.data.stock[store_id].get(sku)
+                    if item is None:
+                        continue
                     state.withheld[store_id, sku] = ceil(
                         item.available_quantity * (1 - event.multiplier)
                     )

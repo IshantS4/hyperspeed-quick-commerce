@@ -1,4 +1,4 @@
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from pydantic import (
@@ -14,6 +14,7 @@ from app.domain.enums import (
     BaselinePolicy,
     DispatchMode,
     DisruptionType,
+    OrderStatus,
     RoutingMode,
     SimulationRunStatus,
 )
@@ -98,7 +99,12 @@ class DemandWindow(ContractModel):
         return self
 
 
+SimulationPreset = Literal["default", "simulation_2"]
+
+
 class SimulationCreateRequest(ContractModel):
+    preset: SimulationPreset = "default"
+
     name: Annotated[str, Field(min_length=1, max_length=200)] = "Bengaluru Peak Hour — Demo"
     random_seed: Annotated[int, Field(ge=0, le=2**63 - 1)] | None = None
     store_count: Annotated[int, Field(gt=0, le=64)] | None = None
@@ -164,6 +170,8 @@ class SimulationRider(ContractModel):
 
 
 class SimulationScenario(ContractModel):
+    preset: SimulationPreset = "default"
+
     scenario_id: UUID
     config_version: str
     algorithm_version: str
@@ -246,8 +254,40 @@ class SimulationLiveMetrics(ContractModel):
     on_time_delivery_percent: Percent | None
 
 
+DispatchAlertReason = Literal[
+    "insufficient_stock", "store_capacity", "rider_capacity", "store_unavailable"
+]
+
+
+class SimulationStockShortfall(ContractModel):
+    sku_id: str
+    product_name: str
+    requested_quantity: PositiveInt
+    available_quantity: NonNegativeInt
+    is_carried: bool
+
+
+class SimulationDispatchAlert(ContractModel):
+    id: UUID
+    kind: Literal["order_reassigned", "rider_overload"]
+    reason: DispatchAlertReason
+    message: str
+    store_id: UUID
+    order_id: UUID | None = None
+    assigned_store_id: UUID | None = None
+    occurred_at: UtcTimestamp
+    store_name: str | None = None
+    order_code: str | None = None
+    assigned_store_name: str | None = None
+    stock_shortfalls: list[SimulationStockShortfall] = Field(default_factory=list)
+    riders_at_capacity: list[str] = Field(default_factory=list)
+
+
 class SimulationOrdersResponse(PaginationEnvelope[Order]):
     simulation_time: UtcTimestamp
+    dispatch_alerts: list[SimulationDispatchAlert] = Field(default_factory=list)
+    sku_names: dict[str, str] = Field(default_factory=dict)
+    rider_names: dict[UUID, str] = Field(default_factory=dict)
 
 
 class SimulationRun(ContractModel):
@@ -266,6 +306,54 @@ class SimulationRun(ContractModel):
     elapsed_seconds: NonNegativeInt = 0
     disruptions: list[DisruptionEvent] = Field(default_factory=list)
     dispatch_sample: SimulationDispatch | None = None
+
+
+class SimulationActivityBucket(ContractModel):
+    starts_at_seconds: NonNegativeInt
+    ends_at_seconds: PositiveInt
+    placed_order_count: NonNegativeInt = 0
+    delivered_order_count: NonNegativeInt = 0
+    average_delivery_time_seconds: NonNegativeFloat | None = None
+    gross_sales_inr: NonNegativeFloat | None = None
+
+
+class SimulationStoreMetrics(ContractModel):
+    store_id: UUID
+    name: str
+    active_order_count: NonNegativeInt = 0
+    delivered_order_count: NonNegativeInt = 0
+    on_time_delivery_percent: Percent | None = None
+    average_delivery_time_seconds: NonNegativeFloat | None = None
+    gross_sales_inr: NonNegativeFloat | None = None
+    current_load: NonNegativeInt
+    load_capacity: PositiveInt
+    stock_out_sku_count: NonNegativeInt
+    reassigned_in_count: NonNegativeInt = 0
+    reassigned_out_count: NonNegativeInt = 0
+    rider_overload_count: NonNegativeInt = 0
+
+
+class SimulationDemandCell(ContractModel):
+    cell_id: str
+    location: Coordinate
+    order_count: PositiveInt
+
+
+class SimulationRunActivity(ContractModel):
+    elapsed_seconds: NonNegativeInt
+    order_counts: dict[OrderStatus, NonNegativeInt]
+    delivered_unit_count: NonNegativeInt
+    reassigned_delivered_order_count: NonNegativeInt = 0
+    gross_sales_inr: NonNegativeFloat | None
+    average_order_value_inr: NonNegativeFloat | None
+    buckets: list[SimulationActivityBucket]
+    stores: list[SimulationStoreMetrics]
+    demand_cells: list[SimulationDemandCell] | None = None
+
+
+class SimulationAnalyticsResponse(ContractModel):
+    run: SimulationRun
+    activity: SimulationRunActivity | None
 
 
 class MatchedDeliveryMetrics(ContractModel):

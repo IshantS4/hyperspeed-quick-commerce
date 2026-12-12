@@ -35,6 +35,7 @@ import { Stores } from '../features/stores/Stores';
 import { screens } from './screens';
 import { timestamp } from './ui';
 import { InteractiveGrid } from '../components/InteractiveGrid';
+import { useCardTracking } from './useCardTracking';
 import './app-shell.css';
 
 type Theme = 'light' | 'dark';
@@ -103,13 +104,13 @@ function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
     case '/orders':
       return <Orders orderId={orderId} runId={runId} />;
     case '/stores':
-      return <Stores storeId={entityId} />;
+      return <Stores storeId={entityId} runId={runId} />;
     case '/riders':
-      return <Riders riderId={entityId} />;
+      return <Riders riderId={entityId} runId={runId} />;
     case '/simulation':
       return <Simulation />;
     case '/analytics':
-      return <Analytics />;
+      return <Analytics runId={runId} />;
   }
 }
 
@@ -119,6 +120,7 @@ export function App() {
     location.pathname === '/' ? '/' : '/' + location.pathname.split('/')[1];
   const reduce = useReducedMotion();
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
+  const cardTracking = useCardTracking(section);
   useEffect(startFeed, []);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -178,7 +180,7 @@ export function App() {
           </span>
         </div>
       </header>
-      <main className="main-content app-main" id="main">
+      <main className="main-content app-main" id="main" {...cardTracking}>
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={section}

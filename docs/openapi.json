@@ -3077,6 +3077,87 @@
         "title": "ScheduledDisruption",
         "type": "object"
       },
+      "SimulationActivityBucket": {
+        "additionalProperties": false,
+        "properties": {
+          "average_delivery_time_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Delivery Time Seconds"
+          },
+          "delivered_order_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Delivered Order Count",
+            "type": "integer"
+          },
+          "ends_at_seconds": {
+            "exclusiveMinimum": 0.0,
+            "title": "Ends At Seconds",
+            "type": "integer"
+          },
+          "gross_sales_inr": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Sales Inr"
+          },
+          "placed_order_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Placed Order Count",
+            "type": "integer"
+          },
+          "starts_at_seconds": {
+            "minimum": 0.0,
+            "title": "Starts At Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "starts_at_seconds",
+          "ends_at_seconds"
+        ],
+        "title": "SimulationActivityBucket",
+        "type": "object"
+      },
+      "SimulationAnalyticsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "activity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SimulationRunActivity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run": {
+            "$ref": "#/components/schemas/SimulationRun"
+          }
+        },
+        "required": [
+          "run",
+          "activity"
+        ],
+        "title": "SimulationAnalyticsResponse",
+        "type": "object"
+      },
       "SimulationCreateRequest": {
         "additionalProperties": false,
         "properties": {
@@ -3138,6 +3219,15 @@
               }
             ],
             "title": "Orders Per Day"
+          },
+          "preset": {
+            "default": "default",
+            "enum": [
+              "default",
+              "simulation_2"
+            ],
+            "title": "Preset",
+            "type": "string"
           },
           "random_seed": {
             "anyOf": [
@@ -3236,6 +3326,30 @@
         "title": "SimulationCreateRequest",
         "type": "object"
       },
+      "SimulationDemandCell": {
+        "additionalProperties": false,
+        "properties": {
+          "cell_id": {
+            "title": "Cell Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "order_count": {
+            "exclusiveMinimum": 0.0,
+            "title": "Order Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cell_id",
+          "location",
+          "order_count"
+        ],
+        "title": "SimulationDemandCell",
+        "type": "object"
+      },
       "SimulationDispatch": {
         "additionalProperties": false,
         "properties": {
@@ -3263,6 +3377,129 @@
           "decision_reasons"
         ],
         "title": "SimulationDispatch",
+        "type": "object"
+      },
+      "SimulationDispatchAlert": {
+        "additionalProperties": false,
+        "properties": {
+          "assigned_store_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Store Id"
+          },
+          "assigned_store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned Store Name"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "order_reassigned",
+              "rider_overload"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "order_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Code"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          },
+          "reason": {
+            "enum": [
+              "insufficient_stock",
+              "store_capacity",
+              "rider_capacity",
+              "store_unavailable"
+            ],
+            "title": "Reason",
+            "type": "string"
+          },
+          "riders_at_capacity": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Riders At Capacity",
+            "type": "array"
+          },
+          "stock_shortfalls": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationStockShortfall"
+            },
+            "title": "Stock Shortfalls",
+            "type": "array"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "message",
+          "store_id",
+          "occurred_at"
+        ],
+        "title": "SimulationDispatchAlert",
         "type": "object"
       },
       "SimulationEventData": {
@@ -3382,6 +3619,66 @@
         "title": "SimulationLiveMetrics",
         "type": "object"
       },
+      "SimulationMapHistory": {
+        "additionalProperties": false,
+        "properties": {
+          "demand_cells": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationDemandCell"
+            },
+            "title": "Demand Cells",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "placed_order_count": {
+            "minimum": 0.0,
+            "title": "Placed Order Count",
+            "type": "integer"
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "run_id": {
+            "format": "uuid",
+            "title": "Run Id",
+            "type": "string"
+          },
+          "service_areas": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationServiceArea"
+            },
+            "title": "Service Areas",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/SimulationRunStatus"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/Store"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "run_id",
+          "name",
+          "status",
+          "recorded_at",
+          "stores",
+          "service_areas",
+          "demand_cells",
+          "placed_order_count"
+        ],
+        "title": "SimulationMapHistory",
+        "type": "object"
+      },
       "SimulationMetricsEventData": {
         "additionalProperties": false,
         "properties": {
@@ -3408,6 +3705,20 @@
         "properties": {
           "data_mode": {
             "$ref": "#/components/schemas/DataMode"
+          },
+          "demand_cells": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationDemandCell"
+            },
+            "title": "Demand Cells",
+            "type": "array"
+          },
+          "dispatch_alerts": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationDispatchAlert"
+            },
+            "title": "Dispatch Alerts",
+            "type": "array"
           },
           "elapsed_seconds": {
             "minimum": 0.0,
@@ -3475,6 +3786,27 @@
             "title": "Service Areas",
             "type": "array"
           },
+          "sku_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sku Names",
+            "type": "object"
+          },
+          "store_inventory": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Store Inventory",
+            "type": "object"
+          },
           "stores": {
             "items": {
               "$ref": "#/components/schemas/Store"
@@ -3501,6 +3833,13 @@
       "SimulationOrdersResponse": {
         "additionalProperties": false,
         "properties": {
+          "dispatch_alerts": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationDispatchAlert"
+            },
+            "title": "Dispatch Alerts",
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Order"
@@ -3519,10 +3858,27 @@
             "title": "Page Size",
             "type": "integer"
           },
+          "rider_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Rider Names",
+            "type": "object"
+          },
           "simulation_time": {
             "format": "date-time",
             "title": "Simulation Time",
             "type": "string"
+          },
+          "sku_names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Sku Names",
+            "type": "object"
           },
           "total": {
             "minimum": 0.0,
@@ -3761,6 +4117,101 @@
         "title": "SimulationRun",
         "type": "object"
       },
+      "SimulationRunActivity": {
+        "additionalProperties": false,
+        "properties": {
+          "average_order_value_inr": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Order Value Inr"
+          },
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationActivityBucket"
+            },
+            "title": "Buckets",
+            "type": "array"
+          },
+          "delivered_unit_count": {
+            "minimum": 0.0,
+            "title": "Delivered Unit Count",
+            "type": "integer"
+          },
+          "demand_cells": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SimulationDemandCell"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Demand Cells"
+          },
+          "elapsed_seconds": {
+            "minimum": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "gross_sales_inr": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Sales Inr"
+          },
+          "order_counts": {
+            "additionalProperties": {
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/OrderStatus"
+            },
+            "title": "Order Counts",
+            "type": "object"
+          },
+          "reassigned_delivered_order_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Reassigned Delivered Order Count",
+            "type": "integer"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/SimulationStoreMetrics"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "elapsed_seconds",
+          "order_counts",
+          "delivered_unit_count",
+          "gross_sales_inr",
+          "average_order_value_inr",
+          "buckets",
+          "stores"
+        ],
+        "title": "SimulationRunActivity",
+        "type": "object"
+      },
       "SimulationRunStatus": {
         "enum": [
           "queued",
@@ -3815,6 +4266,15 @@
             "exclusiveMinimum": 0.0,
             "title": "Orders Per Day",
             "type": "integer"
+          },
+          "preset": {
+            "default": "default",
+            "enum": [
+              "default",
+              "simulation_2"
+            ],
+            "title": "Preset",
+            "type": "string"
           },
           "random_seed": {
             "minimum": 0.0,
@@ -3940,6 +4400,42 @@
         "title": "SimulationServiceArea",
         "type": "object"
       },
+      "SimulationStockShortfall": {
+        "additionalProperties": false,
+        "properties": {
+          "available_quantity": {
+            "minimum": 0.0,
+            "title": "Available Quantity",
+            "type": "integer"
+          },
+          "is_carried": {
+            "title": "Is Carried",
+            "type": "boolean"
+          },
+          "product_name": {
+            "title": "Product Name",
+            "type": "string"
+          },
+          "requested_quantity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Requested Quantity",
+            "type": "integer"
+          },
+          "sku_id": {
+            "title": "Sku Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sku_id",
+          "product_name",
+          "requested_quantity",
+          "available_quantity",
+          "is_carried"
+        ],
+        "title": "SimulationStockShortfall",
+        "type": "object"
+      },
       "SimulationStore": {
         "additionalProperties": false,
         "properties": {
@@ -3972,6 +4468,111 @@
           "load_capacity"
         ],
         "title": "SimulationStore",
+        "type": "object"
+      },
+      "SimulationStoreMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "active_order_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Active Order Count",
+            "type": "integer"
+          },
+          "average_delivery_time_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Delivery Time Seconds"
+          },
+          "current_load": {
+            "minimum": 0.0,
+            "title": "Current Load",
+            "type": "integer"
+          },
+          "delivered_order_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Delivered Order Count",
+            "type": "integer"
+          },
+          "gross_sales_inr": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross Sales Inr"
+          },
+          "load_capacity": {
+            "exclusiveMinimum": 0.0,
+            "title": "Load Capacity",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "on_time_delivery_percent": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Time Delivery Percent"
+          },
+          "reassigned_in_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Reassigned In Count",
+            "type": "integer"
+          },
+          "reassigned_out_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Reassigned Out Count",
+            "type": "integer"
+          },
+          "rider_overload_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Rider Overload Count",
+            "type": "integer"
+          },
+          "stock_out_sku_count": {
+            "minimum": 0.0,
+            "title": "Stock Out Sku Count",
+            "type": "integer"
+          },
+          "store_id": {
+            "format": "uuid",
+            "title": "Store Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "store_id",
+          "name",
+          "current_load",
+          "load_capacity",
+          "stock_out_sku_count"
+        ],
+        "title": "SimulationStoreMetrics",
         "type": "object"
       },
       "SlaState": {
@@ -4827,6 +5428,94 @@
         ]
       }
     },
+    "/api/v1/map/simulation-history": {
+      "get": {
+        "operationId": "get_simulation_map_history_api_v1_map_simulation_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Run Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "prefer_running",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Prefer Running",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SimulationMapHistory"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Simulation Map History Api V1 Map Simulation History Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get Simulation Map History",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
     "/api/v1/orders": {
       "get": {
         "operationId": "list_orders_api_v1_orders_get",
@@ -5477,6 +6166,140 @@
           }
         },
         "summary": "Get Simulation",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/analytics": {
+      "get": {
+        "operationId": "get_simulation_analytics_api_v1_simulations__run_id__analytics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SimulationAnalyticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get Simulation Analytics",
+        "tags": [
+          "simulation"
+        ]
+      }
+    },
+    "/api/v1/simulations/{run_id}/comparison": {
+      "get": {
+        "operationId": "get_simulation_comparison_api_v1_simulations__run_id__comparison_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/AnalyticsComparisonResponse"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Get Simulation Comparison Api V1 Simulations  Run Id  Comparison Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Get Simulation Comparison",
         "tags": [
           "simulation"
         ]

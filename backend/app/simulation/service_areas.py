@@ -8,29 +8,38 @@ from app.schemas.operations import SimulationServiceArea
 from app.schemas.simulation import SimulationScenario
 
 SERVICE_AREA_ALGORITHM_VERSION = "phase4-2"
+SPREAD_ORDERS_ALGORITHM_VERSION = "phase4-3"
+DISTINCT_ASSORTMENTS_ALGORITHM_VERSION = "phase4-4"
+SPREAD_ORDERS_ALGORITHM_VERSIONS = (
+    SPREAD_ORDERS_ALGORITHM_VERSION,
+    DISTINCT_ASSORTMENTS_ALGORITHM_VERSION,
+)
 
 
-@lru_cache(maxsize=1)
-def bengaluru_rings() -> list[list[list[Coordinate]]]:
-    data = json.loads(Path(__file__).with_name("bengaluru_service_areas.json").read_text())
+@lru_cache(maxsize=2)
+def bengaluru_rings(simulation_2: bool = False) -> list[list[list[Coordinate]]]:
+    filename = (
+        "bengaluru_simulation_2_areas.json" if simulation_2 else "bengaluru_service_areas.json"
+    )
+    data = json.loads(Path(__file__).with_name(filename).read_text(encoding="utf8"))
     return [
-        [
-            [Coordinate(longitude=lon, latitude=lat) for lon, lat in ring]
-            for ring in polygon
-        ]
+        [[Coordinate(longitude=lon, latitude=lat) for lon, lat in ring] for ring in polygon]
         for polygon in data["boundaries"]
     ]
 
 
 def scenario_service_areas(scenario: SimulationScenario) -> list[SimulationServiceArea]:
-    if (
-        len(scenario.stores) != 3
-        or scenario.algorithm_version.split("/", 1)[0] != SERVICE_AREA_ALGORITHM_VERSION
+    version = scenario.algorithm_version.split("/", 1)[0]
+    if len(scenario.stores) != 3 or version not in (
+        SERVICE_AREA_ALGORITHM_VERSION,
+        *SPREAD_ORDERS_ALGORITHM_VERSIONS,
     ):
         return []
     return [
         SimulationServiceArea(store_id=store.store_id, rings=rings)
-        for store, rings in zip(scenario.stores, bengaluru_rings(), strict=True)
+        for store, rings in zip(
+            scenario.stores, bengaluru_rings(scenario.preset == "simulation_2"), strict=True
+        )
     ]
 
 

@@ -384,6 +384,22 @@
   transform: translateY(-2px);
 }
 
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .workspace [data-pointer-active]:not(.map-workspace) {
+    outline: 1px solid color-mix(in srgb, var(--cursor-accent, #6e9c86) 42%, transparent);
+    outline-offset: -1px;
+  }
+
+  .workspace :is(.overview-metric, [data-cursor-card='compact'])[data-pointer-active] {
+    translate: var(--pointer-shift-x, 0px) var(--pointer-shift-y, 0px);
+  }
+
+  .workspace .panel[data-pointer-active]:not(.map-workspace):hover {
+    box-shadow: calc(var(--pointer-shift-x, 0px) * -1.5) 10px 28px
+      color-mix(in srgb, var(--cursor-accent, #6e9c86) 17%, transparent);
+  }
+}
+
 .workspace:not([data-overview='true']) .panel-header {
   min-height: 62px;
   padding: 14px 18px;
@@ -1175,24 +1191,6 @@
     box-shadow 260ms ease;
 }
 
-.workspace .flow-button::before {
-  position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: 44px;
-  height: 44px;
-  border-radius: 50%;
-  background: #171917;
-  content: '';
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(-50%, -50%) scale(0.08);
-  transition:
-    transform 560ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 140ms ease;
-}
-
 .workspace .flow-button-label {
   position: relative;
   z-index: 1;
@@ -1229,37 +1227,8 @@
 .workspace:not([data-overview='true']) button.flow-button:focus-visible,
 .workspace:not([data-overview='true']) a.flow-button:hover,
 .workspace:not([data-overview='true']) a.flow-button:focus-visible {
-  border-color: #171917;
   background: transparent;
-  color: #fff;
   box-shadow: 0 6px 18px rgb(23 25 23 / 0.14);
-}
-
-.workspace[data-overview='true'] .flow-button:hover::before,
-.workspace[data-overview='true'] .flow-button:focus-visible::before,
-.workspace:not([data-overview='true']) .flow-button:hover::before,
-.workspace:not([data-overview='true']) .flow-button:focus-visible::before {
-  opacity: 1;
-  transform: translate(-50%, -50%) scale(7);
-}
-
-.workspace .flow-button:hover .flow-button-label,
-.workspace .flow-button:focus-visible .flow-button-label {
-  transform: translateX(5px);
-}
-
-.workspace .flow-button:focus-visible {
-  outline: 2px solid #829783;
-  outline-offset: 3px;
-}
-
-.workspace .flow-button:hover .flow-button-arrow,
-.workspace .flow-button:focus-visible .flow-button-arrow {
-  left: 22px;
-}
-
-.workspace button.flow-button:active:not(:disabled) {
-  transform: scale(0.98);
 }
 
 .workspace button.flow-button:disabled {
@@ -1269,7 +1238,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .workspace .flow-button,
-  .workspace .flow-button::before,
   .workspace .flow-button-label,
   .workspace .flow-button-arrow {
     transition: none;
@@ -1876,14 +1844,8 @@
   color: #e4ebe5;
 }
 
-.workspace[data-theme='dark'] .flow-button::before {
-  background: #40b984;
-}
-
 .workspace[data-theme='dark'] .flow-button:hover:not(:disabled),
 .workspace[data-theme='dark'] .flow-button:focus-visible {
-  border-color: #40b984;
-  color: #0b1710;
   box-shadow: 0 6px 18px rgb(0 0 0 / 0.3);
 }
 

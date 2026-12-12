@@ -23,6 +23,8 @@ from app.services.dispatch_service import (
 )
 from app.services.dispatch_snapshot import PRIORITY_ORDER
 
+from .overflow import OverflowDispatch
+
 
 class SimulationRouting:
     def __init__(
@@ -75,6 +77,7 @@ def plan(
     availability: dict[UUID, float],
     accept: Callable[[RiderOption, SimulationDispatch], bool],
     started: float,
+    overflow: OverflowDispatch | None = None,
 ) -> tuple[float, SolverStatus, str | None, int]:
     assigned = 0
 
@@ -111,6 +114,9 @@ def plan(
         assigned += len(route.order_ids)
         return True, route.solver_status == SolverStatus.FALLBACK
 
+    if overflow is not None:
+        overflow.dispatch(cycle, commit)
+        return 0.0, SolverStatus.FEASIBLE if assigned else SolverStatus.INFEASIBLE, None, assigned
     if cycle.mode == DispatchMode.BASELINE:
         baseline(cycle, availability, commit)
         return 0.0, SolverStatus.FEASIBLE if assigned else SolverStatus.INFEASIBLE, None, assigned

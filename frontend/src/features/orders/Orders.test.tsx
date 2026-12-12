@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Orders, OrdersTable } from './Orders';
+import { OrderCard } from './OrderCard';
 import type { components } from '../../types/api';
 
 const order: components['schemas']['Order'] = {
@@ -53,12 +54,16 @@ describe('Orders', () => {
           orders={[order, { ...order, id: 'delivered-test', status: 'delivered' }]}
           runId="run-test"
           simulationTime="2026-12-10T10:04:30Z"
+          skuNames={{ 'SKU-TEST': 'Whole Milk (500 mL)' }}
+          riderNames={{ 'rider-test': 'Arjun Rao' }}
         />
       </MemoryRouter>,
     );
     expect(markup).toContain('>3:30</time>');
     expect(markup).toContain('data-status="delivered"');
     expect(markup).toContain('href="/orders?order_id=order-test&amp;run_id=run-test"');
+    expect(markup).toContain('2 × Whole Milk (500 mL)');
+    expect(markup).toContain('Arjun Rao');
   });
 
   it('renders backend filter values and the order creation action while loading', () => {
@@ -71,5 +76,22 @@ describe('Orders', () => {
     expect(markup).toContain('value="breached"');
     expect(markup).toContain('Place Test Order');
     expect(markup).toContain('Loading orders');
+  });
+
+  it('renders the order card with the rider marker, product quantities and current delivery step', () => {
+    const markup = renderToStaticMarkup(
+      <OrderCard
+        order={{ ...order, status: 'out_for_delivery' }}
+        riderName="Arjun Rao"
+        skuNames={{ 'SKU-TEST': 'Whole Milk (500 mL)' }}
+        onClose={() => {}}
+      />,
+    );
+    expect(markup).toContain('icons/rider.png');
+    expect(markup).toContain('Whole Milk (500 mL)');
+    expect(markup).toContain('× 2');
+    expect(markup).toContain('Arjun Rao');
+    expect(markup).toContain('Dark store');
+    expect(markup).toContain('aria-current="step">Out for delivery');
   });
 });

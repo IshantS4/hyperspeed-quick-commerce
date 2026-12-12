@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import type { Feature, FeatureCollection, Geometry } from 'geojson';
+import { useEffect, useId, useRef, useState } from 'react';
+import type { Feature, FeatureCollection, Geometry, Point } from 'geojson';
 import type {
   GeoJSONSource,
   Map as MapLibreMap,
@@ -15,6 +15,7 @@ type RoadLeg = components['schemas']['SimulationRiderRoadLeg'];
 type MapData = components['schemas']['MapOperationsResponse'] &
   Pick<components['schemas']['SimulationOperationsResponse'], 'rider_road_legs' | 'service_areas'>;
 type Coordinate = components['schemas']['Coordinate'];
+type DemandCell = components['schemas']['SimulationDemandCell'];
 export type Viewport = NonNullable<
   operations['get_map_operations_api_v1_map_operations_get']['parameters']['query']
 >;
@@ -31,6 +32,8 @@ const RIDER_SOURCE_ID = 'hyperspeed-rider-positions';
 const RIDER_UPDATE_INTERVAL_MS = 50;
 const GRID_FILL_LAYER = 'hyperspeed-grid-fill';
 const GRID_LINE_LAYER = 'hyperspeed-grid-line';
+const HEAT_SOURCE_ID = 'hyperspeed-demand';
+const HEAT_LAYER = 'hyperspeed-demand-heatmap';
 const ROUTE_LAYER = 'hyperspeed-route-lines';
 const ROUTE_STOP_LAYER = 'hyperspeed-route-stops';
 const STORE_LAYER = 'hyperspeed-stores';
@@ -79,6 +82,19 @@ type MapRuntime = {
 
 function toPosition({ latitude, longitude }: Coordinate): MapPosition {
   return [longitude, latitude];
+}
+
+export function buildDemandFeatures(cells: DemandCell[] = []): FeatureCollection<Point, { weight: number }> {
+  const peak = cells.reduce((max, cell) => Math.max(max, cell.order_count), 1);
+  return {
+    type: 'FeatureCollection',
+    features: cells.map((cell) => ({
+      type: 'Feature',
+      id: cell.cell_id,
+      geometry: { type: 'Point', coordinates: toPosition(cell.location) },
+      properties: { weight: cell.order_count / peak },
+    })),
+  };
 }
 
 function distanceSquared(a: MapPosition, b: MapPosition): number {
@@ -228,7 +244,7 @@ function isGeoJSONSource(source: Source | undefined): source is GeoJSONSource {
 }
 
 function installLayers(map: MapLibreMap) {
-  for (const id of [SOURCE_ID, RIDER_SOURCE_ID]) {
+  for (const id of [SOURCE_ID, RIDER_SOURCE_ID, HEAT_SOURCE_ID]) {
     if (!map.getSource(id)) {
       map.addSource(id, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     }
@@ -241,6 +257,29 @@ function installLayers(map: MapLibreMap) {
       source: SOURCE_ID,
       filter: ['==', ['get', 'kind'], 'service-area'],
       paint: { 'fill-color': '#9f60ef', 'fill-opacity': 0.25 },
+    });
+  }
+  if (!map.getLayer(HEAT_LAYER)) {
+    map.addLayer({
+      id: HEAT_LAYER,
+      type: 'heatmap',
+      source: HEAT_SOURCE_ID,
+      layout: { visibility: 'none' },
+      paint: {
+        'heatmap-weight': ['get', 'weight'],
+        'heatmap-intensity': 1.15,
+        'heatmap-radius': ['interpolate', ['exponential', 1.45], ['zoom'], 10, 12, 13, 40, 16, 82],
+        'heatmap-opacity': 0.83,
+        'heatmap-color': [
+          'interpolate', ['linear'], ['heatmap-density'],
+          0, 'rgba(37, 52, 181, 0)',
+          0.18, '#4259db',
+          0.4, '#29c2d7',
+          0.62, '#f9d95f',
+          0.82, '#fb7e35',
+          1, '#f33c32',
+        ],
+      },
     });
   }
   if (!map.getLayer(GRID_LINE_LAYER)) {
@@ -595,18 +634,43 @@ function MapPreview({
   data,
   grid,
   roadPlayback,
+  demandCells,
+  streetImage,
 }: {
   data: MapData | undefined;
   grid: boolean;
   roadPlayback: boolean;
+  demandCells?: DemandCell[];
+  streetImage: boolean;
 }) {
   const features = buildMapFeatures(data, grid, roadPlayback).features;
+  const heat = buildDemandFeatures(demandCells).features;
+  const heatId = useId();
   return (
     <svg className="map-preview-markers"
       viewBox={`0 0 ${PREVIEW_WIDTH} ${PREVIEW_HEIGHT}`}
-      preserveAspectRatio="xMidYMid slice"
+      preserveAspectRatio={streetImage ? 'xMidYMid slice' : 'xMidYMid meet'}
       aria-hidden="true"
     >
+      {!!heat.length && (
+        <>
+          <defs>
+            <radialGradient id={heatId}>
+              <stop offset="0%" stopColor="#f45135" stopOpacity={0.92} />
+              <stop offset="27%" stopColor="#ffc74d" stopOpacity={0.76} />
+              <stop offset="65%" stopColor="#3bc3e2" stopOpacity={0.4} />
+              <stop offset="100%" stopColor="#4259db" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <g data-map-preview-heat>
+            {heat.map((cell) => {
+              const [x, y] = previewPosition(cell.geometry.coordinates as MapPosition);
+              return <circle key={cell.id} cx={x} cy={y} r={40} fill={`url(#${heatId})`}
+                opacity={cell.properties.weight} />;
+            })}
+          </g>
+        </>
+      )}
       {features.map(({ geometry, properties }) => {
         const { kind, selectionId } = properties;
         if (kind === 'service-area' && geometry.type === 'Polygon') {
@@ -643,6 +707,9 @@ export function MapCanvas({
   data,
   grid,
   roadPlayback,
+  demandCells,
+  showHeatmap,
+  archived,
   focus,
   trafficFlow,
   trafficIncidents,
@@ -653,6 +720,9 @@ export function MapCanvas({
   data: MapData | undefined;
   grid: boolean;
   roadPlayback: boolean;
+  demandCells?: DemandCell[];
+  showHeatmap: boolean;
+  archived: boolean;
   focus: Coordinate | undefined;
   trafficFlow: boolean;
   trafficIncidents: boolean;
@@ -911,6 +981,22 @@ export function MapCanvas({
   }, [status, trafficFlow, trafficIncidents]);
 
   useEffect(() => {
+    const map = runtime.current?.map;
+    if (!map || status !== 'ready' || !map.getLayer(HEAT_LAYER)) return;
+    const source = map.getSource(HEAT_SOURCE_ID);
+    if (!isGeoJSONSource(source)) return;
+    const features = buildDemandFeatures(demandCells);
+    map.setLayoutProperty(HEAT_LAYER, 'visibility', showHeatmap && features.features.length ? 'visible' : 'none');
+    const signature = JSON.stringify(features.features);
+    if (sourceData.current.get(source) === signature) return;
+    sourceData.current.set(source, signature);
+    void source.setData(features).catch(() => {
+      if (sourceData.current.get(source) === signature) sourceData.current.delete(source);
+      if (runtime.current?.map === map) setMapWarning('The demand heatmap could not be updated.');
+    });
+  }, [demandCells, showHeatmap, status]);
+
+  useEffect(() => {
     const current = runtime.current;
     if (!current || status !== 'ready') return;
     const source = current.map.getSource(SOURCE_ID);
@@ -988,7 +1074,7 @@ export function MapCanvas({
   useEffect(() => {
     const map = runtime.current?.map;
     const areas = data?.service_areas;
-    if (!map || status !== 'ready' || !grid || areas?.length !== 3) return;
+    if (!map || status !== 'ready' || areas?.length !== 3) return;
     const ids = areas.map((area) => area.store_id).join(',');
     if (fittedAreaIds.current === ids) return;
 
@@ -1011,7 +1097,7 @@ export function MapCanvas({
       maxZoom: INITIAL_ZOOM,
       duration: 0,
     });
-  }, [data?.service_areas, grid, status]);
+  }, [data?.service_areas, status]);
 
   useEffect(() => {
     const current = runtime.current;
@@ -1028,6 +1114,8 @@ export function MapCanvas({
     });
   }, [focus?.latitude, focus?.longitude, status]);
 
+  const visibleHeat = showHeatmap ? demandCells : undefined;
+  const previewAvailable = status !== 'ready' && Boolean(data?.stores.length || visibleHeat?.length);
   return (
     <div className="map-panel" data-map-status={status}>
       <div
@@ -1045,11 +1133,14 @@ export function MapCanvas({
           onError={() => setShowPreview(false)}
         />
       )}
-      {showPreview && previewLoaded && <MapPreview data={data} grid={grid} roadPlayback={roadPlayback} />}
+      {(previewAvailable || (showPreview && previewLoaded)) && (
+        <MapPreview data={data} grid={grid} roadPlayback={roadPlayback} demandCells={visibleHeat}
+          streetImage={showPreview && previewLoaded} />
+      )}
       {status === 'ready' && (
         <span className="map-mode" data-mode={data?.data_mode ?? 'loading'}>
           <i aria-hidden="true" />
-          {data?.data_mode === 'live'
+          {archived ? 'SAVED SIMULATION' : data?.data_mode === 'live'
             ? 'LIVE'
             : data?.data_mode === 'simulation'
               ? 'SIMULATION'
@@ -1064,7 +1155,7 @@ export function MapCanvas({
         </span>
       )}
       {(status === 'error' || status === 'missing-key') && (
-        <div className={showPreview ? 'map-status map-preview-error' : 'map-canvas-state'}>
+        <div className={showPreview || previewAvailable ? 'map-status map-preview-error' : 'map-canvas-state'}>
           <DataState
             kind="error"
             title={

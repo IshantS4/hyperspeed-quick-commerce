@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from math import ceil, cos, pi, sin
+from math import ceil, cos, dist, floor, pi, sin
 from random import Random
 from uuid import NAMESPACE_URL, UUID, uuid5
 
@@ -9,7 +9,7 @@ from app.core.config import Settings
 from app.domain.enums import DisruptionType, OrderPriority, OrderStatus, RiderStatus, StoreStatus
 from app.models import InventoryItem, Order, OrderItem, Rider, Store
 from app.optimization.geo_grid import GeoGridIndex
-from app.optimization.geo_utils import unproject
+from app.optimization.geo_utils import project, unproject
 from app.schemas.common import Coordinate
 from app.schemas.simulation import (
     DemandWindow,
@@ -22,13 +22,43 @@ from app.schemas.simulation import (
     SimulationStore,
 )
 
-from .service_areas import SERVICE_AREA_ALGORITHM_VERSION
+from .service_areas import (
+    DISTINCT_ASSORTMENTS_ALGORITHM_VERSION,
+    SERVICE_AREA_ALGORITHM_VERSION,
+    SPREAD_ORDERS_ALGORITHM_VERSIONS,
+    owning_store,
+    scenario_service_areas,
+)
+from .simulation_2_catalog import RIDER_NAMES, STORE_ASSORTMENT_EXCLUSIONS
 
 DAY_SECONDS = 86_400
 SIMULATION_START = datetime(2026, 12, 5, 18, 30, tzinfo=UTC)
 CONFIG_VERSION = "phase4-1"
 ALGORITHM_VERSION = SERVICE_AREA_ALGORITHM_VERSION
-SUPPORTED_ALGORITHM_VERSIONS = (ALGORITHM_VERSION, "phase4-1")
+SUPPORTED_ALGORITHM_VERSIONS = (*SPREAD_ORDERS_ALGORITHM_VERSIONS, ALGORITHM_VERSION, "phase4-1")
+SIMULATION_2_STORES = ((3300, 2000), (-3000, 1800), (150, -3100))
+SIMULATION_2_ARRIVALS = (
+    (15, 0),
+    (30, 0),
+    (31, 0),
+    (32, 0),
+    (120, 1),
+    (121, 1),
+    (122, 1),
+    (260, 2),
+    (480, 0),
+    (540, 1),
+    (720, 2),
+    (880, 0),
+    (990, 1),
+    (1080, 2),
+    (1250, 0),
+    (1450, 1),
+    (1600, 2),
+    (1830, 0),
+    (2000, 1),
+    (2170, 2),
+)
 DISRUPTION_DEFAULTS = {
     DisruptionType.DEMAND_SURGE: (3600, 1.8),
     DisruptionType.RAIN: (2700, 1.45),
@@ -43,6 +73,10 @@ def entity_id(seed: int, key: str) -> UUID:
 
 def sku_ids(count: int) -> list[str]:
     return [f"SKU-{index:03}" for index in range(1, count + 1)]
+
+
+def simulation_store_identity(index: int) -> tuple[str, str]:
+    return f"SIM-S{index + 1:03}", f"Bengaluru Dark Store {index + 1}"
 
 
 def normalize_disruption(request: DisruptionRequest, offset: int) -> ScheduledDisruption:
@@ -93,6 +127,26 @@ def create_scenario(
         if request.random_seed is None
         else request.random_seed
     )
+    simulation_2 = request.preset == "simulation_2"
+    algorithm_version = (
+        DISTINCT_ASSORTMENTS_ALGORITHM_VERSION if simulation_2 else ALGORITHM_VERSION
+    )
+    entity_prefix = "simulation-2/" if simulation_2 else ""
+    if simulation_2:
+        request = request.model_copy(
+            update={
+                "name": "Simulation 2",
+                "store_count": 3,
+                "rider_count": 6,
+                "orders_per_day": 240,
+                "sku_count": 12,
+                "scenario_duration_hours": 2,
+                "demand_profile": [
+                    DemandWindow(starts_at_seconds=0, ends_at_seconds=7200, demand_multiplier=1)
+                ],
+                "scheduled_disruptions": [],
+            }
+        )
     duration = 3600 * (
         request.scenario_duration_hours or settings.simulation_default_scenario_duration_hours
     )
@@ -104,18 +158,40 @@ def create_scenario(
     optimization_config = OptimizationConfigSnapshot.model_validate(
         settings.model_dump(include=set(OptimizationConfigSnapshot.model_fields))
     )
+    if simulation_2:
+        optimization_config = optimization_config.model_copy(
+            update={
+                "order_sla_seconds": 4200,
+                "local_road_radius_meters": max(
+                    12000, optimization_config.local_road_radius_meters
+                ),
+            }
+        )
     radius = min(1350, settings.local_road_radius_meters / 3)
     stores = []
     skus = sku_ids(sku_count)
     initial_stock = max(8, ceil(daily_orders * 3 / (store_count * sku_count)))
     for index in range(store_count):
         angle = 2 * pi * index / store_count
+        location = (
+            unproject(*SIMULATION_2_STORES[index])
+            if simulation_2
+            else unproject(radius * cos(angle), radius * sin(angle))
+        )
+        inventory = {sku: rng.randint(initial_stock, 2 * initial_stock) for sku in skus}
+        if simulation_2:
+            for sku in STORE_ASSORTMENT_EXCLUSIONS[index]:
+                del inventory[sku]
+            if index == 0:
+                inventory[skus[-1]] = 0
         stores.append(
             SimulationStore(
-                store_id=entity_id(seed, f"store/{index}"),
-                location=unproject(radius * cos(angle), radius * sin(angle)),
-                inventory={sku: rng.randint(initial_stock, 2 * initial_stock) for sku in skus},
-                load_capacity=settings.default_store_load_capacity,
+                store_id=entity_id(seed, f"{entity_prefix}store/{index}"),
+                location=location,
+                inventory=inventory,
+                load_capacity=(1 if index == 0 else 4)
+                if simulation_2
+                else settings.default_store_load_capacity,
             )
         )
     shift_count = min(rider_count, ceil(duration / settings.rider_max_shift_seconds))
@@ -125,13 +201,13 @@ def create_scenario(
         offset = (index % shift_count) * settings.rider_max_shift_seconds
         riders.append(
             SimulationRider(
-                rider_id=entity_id(seed, f"rider/{index}"),
+                rider_id=entity_id(seed, f"{entity_prefix}rider/{index}"),
                 location=Coordinate(
                     latitude=location.latitude + rng.uniform(-0.003, 0.003),
                     longitude=location.longitude + rng.uniform(-0.003, 0.003),
                 ),
                 shift_starts_at_seconds=offset,
-                max_order_capacity=settings.default_rider_max_order_capacity,
+                max_order_capacity=1 if simulation_2 else settings.default_rider_max_order_capacity,
             )
         )
     profile = request.demand_profile
@@ -172,8 +248,9 @@ def create_scenario(
     )
     scenario = SimulationScenario(
         scenario_id=scenario_id,
+        preset=request.preset,
         config_version=CONFIG_VERSION,
-        algorithm_version=f"{ALGORITHM_VERSION}/dispatch-{settings.optimization_config_version}",
+        algorithm_version=f"{algorithm_version}/dispatch-{settings.optimization_config_version}",
         name=request.name,
         description="Seeded synthetic orders, riders, inventory and roads in Bengaluru.",
         random_seed=seed,
@@ -258,12 +335,16 @@ class ScenarioGenerator:
             )
         else:
             times = [0] * order_count
-        orders = self.make_orders(rng, "base", times, self.locations)
+        orders = (
+            self.make_simulation_2_orders(rng)
+            if scenario.preset == "simulation_2"
+            else self.make_orders(rng, "base", times, self.locations)
+        )
         stores = {
             spec.store_id: Store(
                 id=spec.store_id,
-                store_code=f"SIM-S{index + 1:03}",
-                name=f"Bengaluru Dark Store {index + 1}",
+                store_code=identity[0],
+                name=identity[1],
                 **spec.location.model_dump(),
                 status=StoreStatus.OPEN,
                 current_load=0,
@@ -271,6 +352,7 @@ class ScenarioGenerator:
                 is_simulated=True,
             )
             for index, spec in enumerate(scenario.stores)
+            for identity in (simulation_store_identity(index),)
         }
         riders = {}
         for index, spec in enumerate(scenario.riders):
@@ -278,7 +360,9 @@ class ScenarioGenerator:
             riders[spec.rider_id] = Rider(
                 id=spec.rider_id,
                 rider_code=f"SIM-R{index + 1:03}",
-                name=f"Simulated Rider {index + 1}",
+                name=RIDER_NAMES[index]
+                if scenario.preset == "simulation_2"
+                else f"Simulated Rider {index + 1}",
                 **spec.location.model_dump(),
                 status=RiderStatus.OFFLINE,
                 heading_degrees=rng.randrange(360),
@@ -347,6 +431,70 @@ class ScenarioGenerator:
             for left, right, _ in rng.choices(windows, weights=weights, k=count)
         )
         return self.make_orders(rng, key, times, locations)
+
+    def spread_simulation_2_locations(self, rng: Random) -> list[list[Coordinate]]:
+        areas = scenario_service_areas(self.scenario)
+        stores = [project(store.location) for store in self.scenario.stores]
+        points_by_store = []
+        spacing = 400
+        for index, (area, center) in enumerate(zip(areas, stores, strict=True)):
+            east, north = zip(*(project(point) for point in area.rings[0]), strict=True)
+            candidates = []
+            for x in range(ceil(min(east) / spacing), floor(max(east) / spacing) + 1):
+                for y in range(ceil(min(north) / spacing), floor(max(north) / spacing) + 1):
+                    point = x * spacing, y * spacing
+                    # Preserve the preset's preferred store for the scripted stock and load cases.
+                    nearest = min(stores, key=lambda store: dist(store, point))
+                    if (
+                        nearest == center
+                        and owning_store(unproject(*point), areas) == area.store_id
+                    ):
+                        candidates.append(point)
+            rng.shuffle(candidates)
+            count = sum(owner == index for _, owner in SIMULATION_2_ARRIVALS)
+            chosen = []
+            for _ in range(count):
+                if not candidates:
+                    raise ValueError(
+                        "Simulation 2 needs more distinct locations in this service area"
+                    )
+                anchors = [center, *chosen]
+                point = max(
+                    candidates, key=lambda point: min(dist(point, anchor) for anchor in anchors)
+                )
+                candidates.remove(point)
+                chosen.append(point)
+            points_by_store.append([unproject(*point) for point in chosen])
+        return points_by_store
+
+    def make_simulation_2_orders(self, rng: Random) -> list[Order]:
+        orders = []
+        version = self.scenario.algorithm_version.split("/", 1)[0]
+        spread = version in SPREAD_ORDERS_ALGORITHM_VERSIONS
+        recurring_skus = (
+            [
+                sku
+                for sku in self.skus[:-1]
+                if all(sku in store.inventory for store in self.scenario.stores)
+            ]
+            if version == DISTINCT_ASSORTMENTS_ALGORITHM_VERSION
+            else self.skus[:-1]
+        )
+        locations = (
+            [iter(points) for points in self.spread_simulation_2_locations(rng)] if spread else []
+        )
+        for index, (offset, store_index) in enumerate(SIMULATION_2_ARRIVALS):
+            if spread:
+                location = next(locations[store_index])
+            else:
+                x, y = project(self.scenario.stores[store_index].location)
+                location = unproject(x + rng.randrange(-180, 181), y + rng.randrange(-180, 181))
+            order = self.make_orders(rng, f"simulation-2/{index}", [offset], [location])[0]
+            sku = self.skus[-1] if index == 0 else recurring_skus[index % len(recurring_skus)]
+            order.items = [OrderItem(sku_id=sku, quantity=1)]
+            order.priority = OrderPriority.URGENT
+            orders.append(order)
+        return orders
 
     def make_orders(
         self, rng: Random, key: str, times: list[int], locations: list[Coordinate]

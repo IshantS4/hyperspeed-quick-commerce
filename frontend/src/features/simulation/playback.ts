@@ -1,3 +1,5 @@
+import type { components } from '../../types/api';
+
 export const LIVE_SIMULATION_SECONDS_PER_WALL_SECOND = 15;
 
 export function liveDemandProfile(durationHours: number) {
@@ -7,3 +9,14 @@ export function liveDemandProfile(durationHours: number) {
     demand_multiplier: 1,
   }];
 }
+
+export const simulation2Request = {
+  preset: 'simulation_2',
+  name: 'Simulation 2',
+  baseline_policy: 'nearest_store_first_available_rider',
+  include_demand_surge: false,
+  include_rain_disruption: false,
+  include_rider_shortage: false,
+  include_store_stock_out: false,
+  simulation_seconds_per_wall_second: LIVE_SIMULATION_SECONDS_PER_WALL_SECOND,
+} satisfies components['schemas']['SimulationCreateRequest'];

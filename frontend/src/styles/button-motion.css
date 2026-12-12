@@ -1,0 +1,230 @@
+@property --button-fill-radius {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+.workspace[data-theme] {
+  --button-hover: #21362e;
+  --button-hover-text: #fff;
+  --button-primary-hover: #24714f;
+  --button-primary-text: #fff;
+  --button-danger-hover: #9f3439;
+  --button-danger-text: #fff;
+  --button-danger-rest: #fff1ee;
+  --button-danger-rest-text: #842a2e;
+  --button-danger-rest-line: #d89794;
+}
+
+.workspace[data-theme='dark'] {
+  --button-hover: #c7ded0;
+  --button-hover-text: #172820;
+  --button-primary-hover: #80d6a7;
+  --button-primary-text: #0b2719;
+  --button-danger-hover: #f2a6a3;
+  --button-danger-text: #391316;
+  --button-danger-rest: #4b292d;
+  --button-danger-rest-text: #ffc4bc;
+  --button-danger-rest-line: #a26463;
+}
+
+.workspace
+  :where(
+    button,
+    a.button,
+    a.flow-button,
+    .app-dock-link,
+    .app-docs-link,
+    [role='button']
+  ) {
+  position: relative;
+  isolation: isolate;
+}
+
+.workspace[data-theme]
+  :is(
+    button,
+    a.button,
+    a.flow-button,
+    .app-dock-link,
+    .app-docs-link,
+    [role='button']
+  ) {
+  --button-wash: var(--button-hover);
+  --button-wash-text: var(--button-hover-text);
+  transition:
+    color 160ms ease,
+    border-color 190ms ease,
+    box-shadow 190ms ease,
+    transform 170ms ease,
+    scale 170ms ease;
+}
+
+.workspace[data-theme]
+  :is(
+    button.primary,
+    .start-live-button,
+    [aria-checked='true'],
+    [aria-pressed='true'],
+    .app-dock-link[aria-current='page'],
+    [data-button-tone='primary']
+  ) {
+  --button-wash: var(--button-primary-hover);
+  --button-wash-text: var(--button-primary-text);
+}
+
+.workspace[data-theme] .start-live-button:not([data-button-tone='danger']) {
+  border-color: var(--button-primary-hover);
+}
+
+.workspace[data-theme] :is(button, a.button)[data-button-tone='danger'] {
+  --button-wash: var(--button-danger-hover);
+  --button-wash-text: var(--button-danger-text);
+  border-color: var(--button-danger-rest-line);
+  background-color: var(--button-danger-rest);
+  color: var(--button-danger-rest-text);
+}
+
+.workspace[data-theme]
+  :is(
+    button,
+    a.button,
+    a.flow-button,
+    .app-dock-link,
+    .app-docs-link,
+    [role='button']
+  )::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    circle farthest-corner at center,
+    var(--button-wash) 0,
+    var(--button-wash) calc(var(--button-fill-radius) - 2%),
+    transparent var(--button-fill-radius)
+  );
+  content: '';
+  pointer-events: none;
+  transition: --button-fill-radius 460ms cubic-bezier(0.2, 0.85, 0.3, 1);
+}
+
+.workspace[data-theme]
+  :is(
+    button,
+    a.button,
+    a.flow-button,
+    .app-dock-link,
+    .app-docs-link,
+    [role='button']
+  ):is(:hover, :focus-visible):not(:disabled):not([aria-disabled='true']) {
+  color: var(--button-wash-text);
+  border-color: var(--button-wash);
+}
+
+.workspace[data-theme]
+  :is(
+    button,
+    a.button,
+    a.flow-button,
+    .app-dock-link,
+    .app-docs-link,
+    [role='button']
+  ):is(:hover, :focus-visible):not(:disabled):not(
+    [aria-disabled='true']
+  )::before {
+  --button-fill-radius: 104%;
+}
+
+.workspace[data-theme='dark']
+  .maplibregl-ctrl-group
+  button:is(:hover, :focus-visible):not(:disabled)
+  .maplibregl-ctrl-icon {
+  filter: brightness(0);
+}
+
+.workspace
+  :is(
+    button,
+    a.button,
+    a.flow-button,
+    .app-dock-link,
+    .app-docs-link,
+    [role='button']
+  ):focus-visible {
+  outline: 2px solid var(--button-wash);
+  outline-offset: 3px;
+}
+
+.workspace[data-theme] button[data-flow-action] {
+  padding-inline: 40px;
+}
+
+.workspace .flow-button-label {
+  display: inline-flex;
+}
+
+.workspace
+  :is(.flow-button, [data-flow-action]):is(:hover, :focus-visible):not(
+    :disabled
+  )
+  .flow-button-label {
+  transform: translateX(5px);
+}
+
+.workspace
+  :is(.flow-button, [data-flow-action]):is(:hover, :focus-visible):not(
+    :disabled
+  )
+  .flow-button-arrow {
+  left: 22px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workspace
+    :is(
+      button,
+      a.button,
+      a.flow-button,
+      .app-dock-link,
+      .app-docs-link,
+      [role='button']
+    ):active:not(:disabled):not([aria-disabled='true']) {
+    scale: 0.975;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace[data-theme]
+    :is(
+      button,
+      a.button,
+      a.flow-button,
+      .app-dock-link,
+      .app-docs-link,
+      [role='button']
+    ),
+  .workspace[data-theme]
+    :is(
+      button,
+      a.button,
+      a.flow-button,
+      .app-dock-link,
+      .app-docs-link,
+      [role='button']
+    )::before {
+    transition: none;
+  }
+
+  .workspace
+    :is(.flow-button, [data-flow-action]):is(:hover, :focus-visible)
+    .flow-button-label {
+    transform: none;
+  }
+
+  .workspace
+    :is(.flow-button, [data-flow-action]):is(:hover, :focus-visible)
+    .flow-button-arrow {
+    left: calc(100% - 23px);
+  }
+}

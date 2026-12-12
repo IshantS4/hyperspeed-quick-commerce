@@ -170,7 +170,9 @@ def get_run(session: Session, run_id: UUID) -> schemas.SimulationRun:
 def stop_run(session: Session, run_id: UUID) -> schemas.SimulationRun:
     run = read_run(session, run_id, lock=True)
     if run.status not in (
-        SimulationRunStatus.QUEUED, SimulationRunStatus.RUNNING, SimulationRunStatus.CANCELLED
+        SimulationRunStatus.QUEUED,
+        SimulationRunStatus.RUNNING,
+        SimulationRunStatus.CANCELLED,
     ):
         raise SimulationConflict("Only a queued or running simulation can be stopped")
     if run.status != SimulationRunStatus.CANCELLED:
@@ -214,6 +216,8 @@ def inject(
     scenario = read_scenario(run)
     if run.status != SimulationRunStatus.RUNNING or scenario is None:
         raise SimulationConflict("Disruptions require an active simulation run")
+    if scenario.preset == "simulation_2" and request.disruption_type.value == "demand_surge":
+        raise SimulationConflict("Simulation 2 is fixed at 20 orders")
     config = normalize_disruption(request, run.elapsed_seconds)
     validate_disruption(config, scenario)
     event = models.DisruptionEvent(
@@ -277,6 +281,9 @@ def compare(
         or effective_input(session, baseline) != effective_input(session, optimized)
     ):
         raise SimulationConflict("Comparison requires completed policies with identical inputs")
+    scenario = read_scenario(optimized)
+    if scenario is not None and scenario.preset == "simulation_2":
+        raise SimulationConflict("Simulation 2 uses the same overflow policy for both modes")
     metrics = latest_metrics(session, [baseline_id, optimized_id])
     if baseline_id not in metrics or optimized_id not in metrics:
         raise SimulationConflict("Both runs must have final metrics")
@@ -304,3 +311,34 @@ def compare(
         delta_percent=percentage_deltas(before, after),
         matched_deliveries=matched,
     )
+
+
+def find_comparison(session: Session, run_id: UUID) -> schemas.AnalyticsComparisonResponse | None:
+    run = read_run(session, run_id)
+    scenario = read_scenario(run)
+    if (
+        run.status != SimulationRunStatus.COMPLETED
+        or scenario is None
+        or scenario.preset == "simulation_2"
+    ):
+        return None
+    mode = DispatchMode.OPTIMIZED if run.mode == DispatchMode.BASELINE else DispatchMode.BASELINE
+    candidates = session.scalars(
+        select(models.SimulationRun)
+        .where(
+            models.SimulationRun.mode == mode,
+            models.SimulationRun.status == SimulationRunStatus.COMPLETED,
+            models.SimulationRun.algorithm_version == run.algorithm_version,
+            models.SimulationRun.random_seed == run.random_seed,
+        )
+        .order_by(models.SimulationRun.created_at.desc(), models.SimulationRun.id.desc())
+    )
+    for candidate in candidates:
+        baseline, optimized = (
+            (candidate, run) if mode == DispatchMode.BASELINE else (run, candidate)
+        )
+        try:
+            return compare(session, baseline.id, optimized.id)
+        except SimulationConflict:
+            continue
+    return None

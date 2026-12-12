@@ -25,6 +25,7 @@ from app.schemas.common import ContractModel, Coordinate, GeoGridCell, Percent, 
 from app.schemas.dispatch import RoutePlan
 from app.schemas.fleet import Rider, RiderLocation, Store
 from app.schemas.orders import Order
+from app.schemas.simulation import SimulationDemandCell, SimulationDispatchAlert
 
 
 class DependencyHealth(ContractModel):
@@ -103,6 +104,21 @@ class SimulationOperationsResponse(MapOperationsResponse):
     progress_percent: Percent
     rider_road_legs: dict[UUID, SimulationRiderRoadLeg] = Field(default_factory=dict)
     service_areas: list[SimulationServiceArea] = Field(default_factory=list)
+    dispatch_alerts: list[SimulationDispatchAlert] = Field(default_factory=list)
+    sku_names: dict[str, str] = Field(default_factory=dict)
+    store_inventory: dict[UUID, dict[str, NonNegativeInt]] = Field(default_factory=dict)
+    demand_cells: list[SimulationDemandCell] = Field(default_factory=list)
+
+
+class SimulationMapHistory(ContractModel):
+    run_id: UUID
+    name: str
+    status: SimulationRunStatus
+    recorded_at: UtcTimestamp
+    stores: list[Store]
+    service_areas: list[SimulationServiceArea]
+    demand_cells: list[SimulationDemandCell]
+    placed_order_count: NonNegativeInt
 
 
 class OrderEventData(ContractModel):

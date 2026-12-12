@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
 import { filterMapByZone, LiveMap } from './LiveMap';
-import { buildMapFeatures, hasTomTomMapKey } from './MapCanvas';
+import { buildDemandFeatures, buildMapFeatures, hasTomTomMapKey } from './MapCanvas';
 import type { components } from '../../types/api';
 
 type Order = components['schemas']['Order'];
@@ -44,7 +44,10 @@ describe('Live Map', () => {
     );
     expect(markup).toContain('TomTom operations map centered on Bengaluru');
     expect(markup).toContain('All zones');
-    expect(markup).toContain('Geo-Grid');
+    expect(markup).toContain('role="switch" aria-checked="true"');
+    expect(markup).toContain('Demand heatmap');
+    expect(markup).toContain('Geogrids');
+    expect(markup.match(/role="switch" aria-checked="true"/g)).toHaveLength(2);
     expect(markup).toContain('Toggle TomTom traffic flow');
     expect(markup).toContain('Toggle TomTom traffic incidents');
     expect(markup).toContain(
@@ -64,7 +67,18 @@ describe('Live Map', () => {
     const data: Parameters<typeof buildMapFeatures>[0] = {
       data_mode: 'simulation',
       last_updated_at: '2026-12-10T10:00:00Z',
-      stores: [],
+      stores: ['store', 'east', 'south'].map((id) => ({
+        id,
+        name: id,
+        store_code: id,
+        location: point,
+        status: 'open',
+        current_load: 0,
+        load_capacity: 4,
+        created_at: '',
+        updated_at: '',
+        is_simulated: true,
+      })),
       riders: [],
       orders: [mapOrder('one', 'Zone A', point), mapOrder('two', 'Zone B', point)],
       routes: [
@@ -122,6 +136,7 @@ describe('Live Map', () => {
     expect(filtered?.orders.map((row) => row.id)).toEqual(['one']);
     expect(filtered?.routes.map((row) => row.id)).toEqual(['route']);
     expect(filtered?.geo_grid_cells.map((row) => row.cell_id)).toEqual(['1']);
+    expect(filtered?.stores).toHaveLength(3);
 
     const features = buildMapFeatures(filtered, true);
     const route = features.features.find(
@@ -143,7 +158,17 @@ describe('Live Map', () => {
     )).toBe(false);
     expect(features.features.filter((feature) => feature.geometry.type === 'Polygon').map(
       (feature) => feature.properties.selectionId,
-    )).toEqual(['store']);
+    )).toEqual(['store', 'east', 'south']);
+  });
+
+  it('weights warmer areas by the number of orders placed there', () => {
+    const location = { latitude: 12.9, longitude: 77.5 };
+    const features = buildDemandFeatures([
+      { cell_id: 'quieter', location, order_count: 2 },
+      { cell_id: 'busier', location: { ...location, longitude: 77.6 }, order_count: 8 },
+    ]).features;
+    expect(features.map((feature) => feature.properties.weight)).toEqual([0.25, 1]);
+    expect(features[0]?.geometry.coordinates).toEqual([77.5, 12.9]);
   });
 
   it('keeps simulated riders on road bends and removes delivered orders', () => {

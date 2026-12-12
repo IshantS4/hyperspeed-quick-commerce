@@ -45,6 +45,7 @@ class SimulationRun(Base):
     elapsed_seconds: Mapped[int] = mapped_column(default=0, server_default="0")
     dispatch_sample: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     delivered_order_outcomes: Mapped[dict[str, Any] | None] = mapped_column(JSONB, deferred=True)
+    analytics_summary: Mapped[dict[str, Any] | None] = mapped_column(JSONB, deferred=True)
 
 
 class KpiSnapshot(Base):

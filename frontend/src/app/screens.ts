@@ -38,6 +38,6 @@ export const screens = [
     path: '/analytics',
     title: 'Analytics',
     description:
-      'Compare operational outcomes using recorded analytics.',
+      'Track order flow, store performance, and dispatch efficiency.',
   },
 ] as const;

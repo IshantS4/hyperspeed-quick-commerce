@@ -10,22 +10,26 @@ import {
   requestErrorDescription,
   timestamp,
 } from '../../app/ui';
+import { useSimulationOperations } from '../simulation/useSimulationOperations';
 
-export function Riders({ riderId }: { riderId?: string }) {
+export function Riders({ riderId, runId }: { riderId?: string; runId?: string | null }) {
   const [page, setPage] = useState(1);
+  const { operations: simulation } = useSimulationOperations(runId, !riderId);
+  const simulationRiders = simulation?.data?.riders;
+  const isSimulation = Boolean(runId || simulationRiders);
   const load = useCallback(
     async (signal: AbortSignal) =>
-      (
+      isSimulation ? undefined : (
         await apiClient.GET('/api/v1/riders', {
           signal,
           params: { query: { page, page_size: 25 } },
         })
       ).data,
-    [page],
+    [isSimulation, page],
   );
   const loadDetail = useCallback(
     async (signal: AbortSignal) =>
-      riderId
+      riderId && !isSimulation
         ? (
             await apiClient.GET('/api/v1/riders/{rider_id}', {
               signal,
@@ -33,15 +37,19 @@ export function Riders({ riderId }: { riderId?: string }) {
             })
           ).data
         : undefined,
-    [riderId],
+    [isSimulation, riderId],
   );
   const listing = useSnapshot('riders', load);
   const detail = useSnapshot('riders', loadDetail);
   const riders = listing?.data;
+  const error = isSimulation ? simulation?.error : listing?.error;
+  const rows = isSimulation
+    ? simulationRiders?.filter((rider) => !riderId || rider.id === riderId)
+    : riders?.items;
 
   return (
     <div className="stack">
-      {riderId && (
+      {riderId && !isSimulation && (
         <section className="panel" aria-label="Rider assignments">
           <div className="panel-header">
             <h2>{detail?.data?.name ?? 'Rider assignments'}</h2>
@@ -154,6 +162,7 @@ export function Riders({ riderId }: { riderId?: string }) {
         </section>
       )}
       <section className="panel">
+        {isSimulation && <div className="panel-header"><h2>Simulation riders</h2></div>}
         <div className="table-scroll">
           <table aria-label="Riders">
             <thead>
@@ -164,11 +173,11 @@ export function Riders({ riderId }: { riderId?: string }) {
                 <th>Shift start (IST)</th>
                 <th>Break due (IST)</th>
                 <th>Workload</th>
-                <th>Assignments</th>
+                {!isSimulation && <th>Assignments</th>}
               </tr>
             </thead>
             <tbody>
-              {riders?.items.map((rider) => (
+              {rows?.map((rider) => (
                 <tr key={rider.id}>
                   <td>
                     <span className="mono">{rider.rider_code}</span> ·{' '}
@@ -190,33 +199,33 @@ export function Riders({ riderId }: { riderId?: string }) {
                   <td className="mono">
                     {Math.floor(rider.workload_seconds_today / 60)} min
                   </td>
-                  <td>
+                  {!isSimulation && <td>
                     <Link className="entity-link" to={`/riders/${rider.id}`}>
                       View assignments
                     </Link>
-                  </td>
+                  </td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        {!listing && (
+        {!(isSimulation ? simulation : listing) && (
           <p className="notice" role="status">
             Loading riders…
           </p>
         )}
-        {listing?.error && (
+        {error && (
           <DataState
             kind="error"
             compact
             title="Rider data is unavailable"
-            description={requestErrorDescription(listing.error, 'riders')}
+            description={requestErrorDescription(error, 'riders')}
           />
         )}
-        {riders?.items.length === 0 && (
+        {rows?.length === 0 && (
           <p className="notice">No riders found.</p>
         )}
-        {riders && (
+        {!isSimulation && riders && (
           <Pager
             page={riders.page}
             size={riders.page_size}

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, Grid3X3, MapPin } from 'lucide-react';
+import { Activity, AlertTriangle, Flame, Grid3X3, MapPin } from 'lucide-react';
 import { ApiRequestError, apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
 import {
@@ -22,8 +22,22 @@ import {
 import { markerIcons } from './markerIcons';
 
 type MapData = components['schemas']['MapOperationsResponse'] &
-  Pick<components['schemas']['SimulationOperationsResponse'], 'rider_road_legs' | 'service_areas'>;
+  Pick<components['schemas']['SimulationOperationsResponse'], 'rider_road_legs' | 'service_areas' | 'demand_cells'>;
 type Order = components['schemas']['Order'];
+type MapHistory = components['schemas']['SimulationMapHistory'];
+
+function archiveMap(history: MapHistory): MapData {
+  return {
+    stores: history.stores,
+    service_areas: history.service_areas,
+    riders: [],
+    orders: [],
+    routes: [],
+    geo_grid_cells: [],
+    data_mode: 'simulation',
+    last_updated_at: history.recorded_at,
+  };
+}
 
 export function filterMapByZone(
   data: MapData | undefined,
@@ -52,8 +66,6 @@ export function filterMapByZone(
     ...data,
     orders,
     routes,
-    stores: data.stores.filter((store) => storeIds.has(store.id)),
-    service_areas: area ? [area] : data.service_areas,
     riders: data.riders.filter((rider) => riderIds.has(rider.id)),
     geo_grid_cells: data.geo_grid_cells.filter(
       (cell) =>
@@ -69,6 +81,7 @@ function MapInspection({
   data,
   linkedOrder,
   runId,
+  archived,
   close,
   open,
 }: {
@@ -76,6 +89,7 @@ function MapInspection({
   data?: MapData;
   linkedOrder?: Order;
   runId?: string | null;
+  archived: boolean;
   close: () => void;
   open: boolean;
 }) {
@@ -157,7 +171,13 @@ function MapInspection({
           {store && (
             <>
               <Status value={store.status} />{' '}
-              <Link to={`/stores/${store.id}`}>Store inventory</Link>
+              {archived && runId ? (
+                <Link to={`/analytics?run_id=${runId}`}>Saved simulation report</Link>
+              ) : runId ? (
+                <Link to={`/stores/${store.id}?run_id=${runId}`}>Simulation store</Link>
+              ) : (
+                <Link to={`/stores/${store.id}`}>Store inventory</Link>
+              )}
               {serviceArea && <p>{serviceArea.order_ids?.length ?? 0} active orders in this area</p>}
             </>
           )}
@@ -246,18 +266,34 @@ export function LiveMap({
   runId?: string | null;
 }) {
   const discoverRun = requestedRunId === undefined && !orderId;
-  const loadCurrentRun = useCallback(async (signal: AbortSignal) => {
-    if (!discoverRun) return undefined;
-    const { data } = await apiClient.GET('/api/v1/simulations', {
-      params: { query: { status: 'running', page_size: 1 } },
+  const loadLatestMapHistory = useCallback(async (signal: AbortSignal) => {
+    const { data } = await apiClient.GET('/api/v1/map/simulation-history', {
+      params: { query: { prefer_running: discoverRun } },
       signal,
     });
-    return data?.items[0]?.id ?? null;
+    return data;
   }, [discoverRun]);
-  const currentRun = useSnapshot('simulation', loadCurrentRun, discoverRun ? 4000 : undefined);
-  const runId = requestedRunId ?? currentRun?.data ?? null;
+  const latestHistory = useSnapshot('simulation', loadLatestMapHistory, 4_000);
+  const loadSelectedHistory = useCallback(async (signal: AbortSignal) => {
+    if (!requestedRunId) return undefined;
+    return (await apiClient.GET('/api/v1/map/simulation-history', {
+      params: { query: { run_id: requestedRunId } },
+      signal,
+    })).data;
+  }, [requestedRunId]);
+  const selectedHistory = useSnapshot('simulation', loadSelectedHistory, requestedRunId ? 4_000 : undefined);
+  const lastKnownRun = useRef<{ discoverRun: boolean; data: MapHistory | null }>(undefined);
+  if (latestHistory?.data !== undefined) lastKnownRun.current = { discoverRun, data: latestHistory.data };
+  const latestRun = latestHistory?.data ??
+    (lastKnownRun.current?.discoverRun === discoverRun ? lastKnownRun.current.data : undefined);
+  const selectedArchive = selectedHistory?.data ?? selectedHistory?.previousData;
+  const archive = selectedArchive ?? latestRun;
+  const heatRun = requestedRunId ? selectedArchive : latestRun;
+  const runId = requestedRunId ?? (discoverRun && latestRun?.status === 'running' ? latestRun.run_id : null);
+  const useSavedLayout = Boolean(archive && (requestedRunId || !orderId));
   const [viewport, setViewport] = useState<Viewport>();
-  const [grid, setGrid] = useState(true);
+  const [showHeatmap, setShowHeatmap] = useState(true);
+  const [showGeogrid, setShowGeogrid] = useState(true);
   const [zone, setZone] = useState('');
   const [trafficFlow, setTrafficFlow] = useState(true);
   const [trafficIncidents, setTrafficIncidents] = useState(false);
@@ -291,6 +327,7 @@ export function LiveMap({
   );
   const load = useCallback(
     async (signal: AbortSignal): Promise<{ data: MapData; roadPlayback: boolean } | undefined> => {
+      if (!runId && useSavedLayout) return undefined;
       if (runId) {
         try {
           const { data } = await apiClient.GET(
@@ -306,14 +343,13 @@ export function LiveMap({
           // An ephemeral run snapshot can be missing while the live map remains available.
         }
       }
-      if (!viewport) return undefined;
       const { data } = await apiClient.GET('/api/v1/map/operations', {
         params: { query: viewport },
         signal,
       });
       return data ? { data, roadPlayback: false } : undefined;
     },
-    [runId, viewport],
+    [runId, useSavedLayout, viewport],
   );
   const loadOrder = useCallback(async (signal: AbortSignal) => {
     if (!orderId) return undefined;
@@ -338,9 +374,31 @@ export function LiveMap({
   if (snapshot?.data) lastSnapshot.current = { runId, snapshot: snapshot.data };
   const visibleSnapshot = snapshot?.data ??
     (lastSnapshot.current?.runId === runId ? lastSnapshot.current.snapshot : undefined);
-  const mapSnapshot = visibleSnapshot?.data;
+  const archiveFallback = useSavedLayout ? archive : undefined;
+  const mapSnapshot = useMemo(() => {
+    if (visibleSnapshot?.roadPlayback) return visibleSnapshot.data;
+    if (archiveFallback) return archiveMap(archiveFallback);
+    const live = visibleSnapshot?.data;
+    if (!archive) return live;
+    if (!live) return archiveMap(archive);
+    const storeIds = new Set(live.stores.map((store) => store.id));
+    return {
+      ...live,
+      service_areas: archive.service_areas,
+      stores: [...live.stores, ...archive.stores.filter((store) => !storeIds.has(store.id))],
+    };
+  }, [archive, archiveFallback, visibleSnapshot]);
   const roadPlayback = visibleSnapshot?.roadPlayback ?? false;
+  const viewingArchive = !roadPlayback && Boolean(archiveFallback);
+  const inspectingSavedStore = !roadPlayback && selection?.kind === 'store' &&
+    archive?.stores.some((store) => store.id === selection.id);
+  const inspectedRunId = inspectingSavedStore ? archive?.run_id : runId;
   const areas = mapSnapshot?.service_areas;
+  const demandCells =
+    heatRun?.status === 'completed' || heatRun?.status === 'cancelled'
+      ? heatRun.demand_cells
+      : roadPlayback ? mapSnapshot?.demand_cells : undefined;
+  const placedCount = demandCells?.reduce((total, cell) => total + cell.order_count, 0) ?? 0;
   const zones = useMemo(() => {
     if (mapSnapshot?.service_areas?.length) {
       return mapSnapshot.service_areas.flatMap((area) => {
@@ -379,12 +437,24 @@ export function LiveMap({
             </select>
           </label>
           <button
-            className="grid-toggle"
-            aria-pressed={Boolean(areas?.length && grid)}
-            disabled={!areas?.length}
-            onClick={() => setGrid((value) => !value)}
+            type="button"
+            className="map-layer-toggle"
+            role="switch"
+            aria-checked={showHeatmap}
+            onClick={() => setShowHeatmap((value) => !value)}
           >
-            <Grid3X3 size={16} /> Geo-Grid
+            <Flame size={16} aria-hidden="true" /> Demand heatmap
+            <span className="map-layer-switch" aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="map-layer-toggle"
+            role="switch"
+            aria-checked={showGeogrid}
+            onClick={() => setShowGeogrid((value) => !value)}
+          >
+            <Grid3X3 size={16} aria-hidden="true" /> Geogrids
+            <span className="map-layer-switch" aria-hidden="true" />
           </button>
           <button
             className="traffic-toggle"
@@ -412,7 +482,10 @@ export function LiveMap({
       </div>
       <MapCanvas
         data={data}
-        grid={grid}
+        grid={showGeogrid}
+        demandCells={demandCells}
+        showHeatmap={showHeatmap}
+        archived={viewingArchive}
         roadPlayback={roadPlayback}
         focus={linkedOrder?.data?.customer_location}
         trafficFlow={trafficFlow}
@@ -426,6 +499,10 @@ export function LiveMap({
           <span>
             <img src={markerIcons.store} alt="" /> Dark stores
           </span>
+          {showGeogrid && !!areas?.length && <span><i className="legend-geogrid" /> Geo-Grid</span>}
+          {showHeatmap && !!demandCells?.length && (
+            <span><i className="legend-heat" /> Order demand, low to high</span>
+          )}
           <span>
             <img src={markerIcons.rider} alt="" /> Riders
           </span>
@@ -448,9 +525,16 @@ export function LiveMap({
         >
           {roadPlayback
             ? mapSnapshot?.orders.length ? 'Moving riders follow verified road routes.' : 'No active orders right now.'
-            : 'Road routes use backend geometry; synthetic routes remain clearly approximate.'}
+            : viewingArchive ? 'Saved dark stores and service areas.' : 'Road routes use backend geometry; synthetic routes remain clearly approximate.'}
         </span>
-        {!!areas?.length && (
+        <span className="map-note">
+          {heatRun ? (
+            <Link className="entity-link" to={`/analytics?run_id=${heatRun.run_id}`}>
+              {heatRun.name} · {placedCount} {placedCount === 1 ? 'order' : 'orders'} placed
+            </Link>
+          ) : showHeatmap && 'The heatmap fills as simulation orders arrive.'}
+        </span>
+        {showGeogrid && !!areas?.length && (
           <a className="map-note" href="https://www.openstreetmap.org/copyright">
             Boundaries &copy; OpenStreetMap contributors
           </a>
@@ -500,7 +584,8 @@ export function LiveMap({
           selection={selection}
           data={data}
           linkedOrder={linkedOrder?.data}
-          runId={roadPlayback || orderId ? runId : null}
+          runId={inspectedRunId}
+          archived={viewingArchive || Boolean(inspectingSavedStore)}
           close={() => setInspectionOpen(false)}
           open={inspectionOpen}
         />
