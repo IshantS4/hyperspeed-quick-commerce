@@ -4,7 +4,8 @@
   initial-value: 0deg;
 }
 
-.analytics-page {
+.analytics-page,
+.analytics-card-theme {
   --analytics-surface: #fcfdfa;
   --analytics-subtle: #eff3ed;
   --analytics-mint: #deeee5;
@@ -16,14 +17,17 @@
   --chart-soft: #e5eee8;
   --chart-stripe: #adcebf;
   --cursor-accent: #53a488;
-  display: grid;
-  min-width: 0;
-  gap: 18px;
   color: var(--analytics-ink);
   font-variant-numeric: tabular-nums;
 }
 
-[data-theme='dark'] .analytics-page {
+.analytics-page {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+}
+
+[data-theme='dark'] :is(.analytics-page, .analytics-card-theme) {
   --analytics-surface: #17211d;
   --analytics-subtle: #202f28;
   --analytics-mint: #213b2f;

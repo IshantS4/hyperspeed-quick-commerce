@@ -23,6 +23,30 @@ PRODUCT_NAMES = {
     "SKU-022": "Baby Potatoes (500 g)",
     "SKU-023": "Ginger (100 g)",
     "SKU-024": "Dark Chocolate (80 g)",
+    "SKU-025": "Basmati Rice (1 kg)",
+    "SKU-026": "Seedless Grapes (500 g)",
+    "SKU-027": "Unsweetened Almond Milk (1 L)",
+    "SKU-028": "Frozen Green Peas (500 g)",
+    "SKU-029": "Cucumber (500 g)",
+    "SKU-030": "Peanut Butter (340 g)",
+    "SKU-031": "Garlic (100 g)",
+    "SKU-032": "Coriander Leaves (100 g)",
+    "SKU-033": "Chickpeas (500 g)",
+    "SKU-034": "Salted Cashews (200 g)",
+    "SKU-035": "Button Mushrooms (200 g)",
+    "SKU-036": "Lime Soda (250 mL)",
+    "SKU-037": "Masala Chai (250 g)",
+    "SKU-038": "Olive Oil (500 mL)",
+    "SKU-039": "Brown Rice Noodles (250 g)",
+    "SKU-040": "Unscented Dishwashing Liquid (500 mL)",
+    "SKU-041": "Lemon Laundry Detergent (1 kg)",
+    "SKU-042": "Kitchen Paper Towels (2 rolls)",
+    "SKU-043": "Aloe Vera Hand Wash (250 mL)",
+    "SKU-044": "Mint Toothpaste (150 g)",
+    "SKU-045": "Baby Wipes (72 pack)",
+    "SKU-046": "Cat Food with Tuna (85 g)",
+    "SKU-047": "Mixed Millet Crackers (180 g)",
+    "SKU-048": "Dark Roast Ground Coffee (250 g)",
 }
 
 # Synthetic checkout prices in INR. Used only for modeled sales in Simulation 2.
@@ -51,15 +75,39 @@ PRODUCT_PRICES_INR = {
     "SKU-022": 37,
     "SKU-023": 25,
     "SKU-024": 110,
+    "SKU-025": 175,
+    "SKU-026": 89,
+    "SKU-027": 215,
+    "SKU-028": 95,
+    "SKU-029": 29,
+    "SKU-030": 169,
+    "SKU-031": 38,
+    "SKU-032": 24,
+    "SKU-033": 79,
+    "SKU-034": 225,
+    "SKU-035": 72,
+    "SKU-036": 35,
+    "SKU-037": 125,
+    "SKU-038": 399,
+    "SKU-039": 105,
+    "SKU-040": 106,
+    "SKU-041": 168,
+    "SKU-042": 95,
+    "SKU-043": 115,
+    "SKU-044": 89,
+    "SKU-045": 154,
+    "SKU-046": 52,
+    "SKU-047": 83,
+    "SKU-048": 235,
 }
 
 MILK_SKU = "SKU-001"
 MANGO_SKU = "SKU-012"
 
 STORE_ASSORTMENT_EXCLUSIONS = (
-    ("SKU-009", "SKU-010"),
-    ("SKU-010", "SKU-011"),
-    ("SKU-011", "SKU-009"),
+    ("SKU-009", "SKU-010", "SKU-039", "SKU-043", "SKU-045", "SKU-048"),
+    ("SKU-010", "SKU-011", "SKU-038", "SKU-043", "SKU-046", "SKU-048"),
+    ("SKU-011", "SKU-009", "SKU-038", "SKU-039", "SKU-045", "SKU-046"),
 )
 
 RIDER_NAMES = (

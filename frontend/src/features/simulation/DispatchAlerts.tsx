@@ -23,7 +23,11 @@ export function DispatchAlerts({ title, alerts }: { title: string; alerts?: Aler
     const incoming = alerts.filter((alert) => !seen.current.has(alert.id));
     if (!incoming.length) return;
     incoming.forEach((alert) => seen.current.add(alert.id));
-    setQueue((current) => [...current, ...(isFirstLoad ? incoming.slice(-1) : incoming)]);
+    const stockouts = incoming.filter((alert) => alert.kind === 'stock_out');
+    const otherAlerts = incoming.filter((alert) => alert.kind !== 'stock_out');
+    setQueue((current) => isFirstLoad
+      ? [...current, ...(stockouts.length ? stockouts.slice(-1) : incoming.slice(-1))]
+      : [...stockouts, ...current, ...otherAlerts]);
   }, [alerts]);
   const dismiss = () => setQueue((current) => current.slice(1));
   useEffect(() => {
@@ -65,7 +69,9 @@ export function DispatchAlerts({ title, alerts }: { title: string; alerts?: Aler
       <Overlay
         open={Boolean(selected)}
         close={() => setSelected(null)}
-        title={selected?.kind === 'rider_overload' ? 'Rider overload' : 'Order reassignment'}
+        title={selected?.kind === 'stock_out'
+          ? 'Product out of stock'
+          : selected?.kind === 'rider_overload' ? 'Rider overload' : 'Order reassignment'}
       >
         {selected && (
           <div className="phase-content stack">
@@ -73,10 +79,15 @@ export function DispatchAlerts({ title, alerts }: { title: string; alerts?: Aler
             <dl className="simulation-alert-details">
               {selected.order_code && <><dt>Order</dt><dd>{selected.order_code}</dd></>}
               {selected.store_name && (
-                <><dt>{selected.kind === 'rider_overload' ? 'Affected dark store' : 'Original dark store'}</dt>
+                <><dt>{selected.kind === 'order_reassigned' ? 'Original dark store' : 'Affected dark store'}</dt>
                   <dd>{selected.store_name}</dd></>
               )}
               {selected.assigned_store_name && <><dt>Assigned dark store</dt><dd>{selected.assigned_store_name}</dd></>}
+              {selected.kind === 'stock_out' && <>
+                <dt>Product</dt><dd>{selected.product_name}</dd>
+                <dt>SKU</dt><dd>{selected.sku_id}</dd>
+                <dt>Available at time of alert</dt><dd>0 units</dd>
+              </>}
               <dt>Reason</dt><dd>{reasonLabels[selected.reason]}</dd>
               <dt>Time (IST)</dt><dd>{timestamp(selected.occurred_at)}</dd>
             </dl>

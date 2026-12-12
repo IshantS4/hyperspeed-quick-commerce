@@ -14,22 +14,24 @@ import {
 
 import { DispatchAlerts } from '../simulation/DispatchAlerts';
 import { useSimulationOperations } from '../simulation/useSimulationOperations';
+import { SimulationStock } from './SimulationStock';
 
 export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runId?: string | null }) {
   const [page, setPage] = useState(1);
   const [inventoryStoreId, setInventoryStoreId] = useState<string>();
-  const { runId, operations: simulation } = useSimulationOperations(linkedRunId, !storeId);
-  const simulationStores = simulation?.data?.stores;
-  const storeInventory = simulation?.data?.store_inventory;
+  const { runId, run, operations: simulation } = useSimulationOperations(
+    linkedRunId, !storeId, inventoryStoreId ? 500 : 1_000,
+  );
+  const operations = simulation?.data ?? simulation?.previousData;
+  const simulationStores = operations?.stores;
+  const storeInventory = operations?.store_inventory;
   const stock = inventoryStoreId ? storeInventory?.[inventoryStoreId] : undefined;
-  const stockRows = Object.entries(stock ?? {});
-  const outOfStock = stockRows.filter(([, quantity]) => quantity === 0).length;
-  const stockUpdatedAt = simulation?.data?.last_updated_at;
   const inventoryStore = simulationStores?.find((store) => store.id === inventoryStoreId);
   const showSimulationInventory = Boolean(storeInventory && Object.keys(storeInventory).length);
-  const isSimulation = Boolean(linkedRunId || simulationStores);
-  const overloadAlerts = simulation?.data?.dispatch_alerts?.filter(
-    (alert) => alert.kind === 'rider_overload' && (!storeId || storeId === alert.store_id),
+  const isSimulation = Boolean(linkedRunId || simulationStores || run?.status === 'running' || run?.status === 'queued');
+  const storeAlerts = operations?.dispatch_alerts?.filter(
+    (alert) => (alert.kind === 'rider_overload' || alert.kind === 'stock_out') &&
+      (!storeId || storeId === alert.store_id),
   );
   const load = useCallback(
     async (signal: AbortSignal) =>
@@ -62,7 +64,7 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
 
   return (
     <div className="stack">
-      <DispatchAlerts key={runId} title="Rider overload alerts" alerts={overloadAlerts} />
+      <DispatchAlerts key={runId} title="Store stock and overload alerts" alerts={storeAlerts} />
       {isSimulation && simulation?.error && (
         <DataState
           kind="error"
@@ -154,6 +156,9 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
                 ? `${stores.total} ${stores.total === 1 ? 'location' : 'locations'} registered`
                 : 'Store readiness, capacity, and inventory status.'}
             </p>
+            {linkedRunId && run && run.status !== 'running' && (
+              <Link className="entity-link" to="/stores">Open current stores</Link>
+            )}
           </div>
           {stores && (
             <span className="screen-count-chip">
@@ -244,28 +249,18 @@ export function Stores({ storeId, runId: linkedRunId }: { storeId?: string; runI
         close={() => setInventoryStoreId(undefined)}
         title={inventoryStore ? `${inventoryStore.name} inventory` : 'Store inventory'}
       >
-        {stock && (
-          <>
-            <div className="detail-summary">
-              <span><strong>{stockRows.length}</strong> SKUs</span>
-              <span><strong>{outOfStock}</strong> out of stock</span>
-              {stockUpdatedAt && <time dateTime={stockUpdatedAt}>Updated {timestamp(stockUpdatedAt)} IST</time>}
-            </div>
-            <div className="table-scroll">
-              <table aria-label="Simulation store stock">
-              <thead><tr><th>Product</th><th>Available</th><th>Stock</th></tr></thead>
-              <tbody>
-                {stockRows.map(([sku, quantity]) => (
-                  <tr key={sku}>
-                    <td title={sku}>{simulation?.data?.sku_names?.[sku] ?? sku}</td>
-                    <td className="mono">{quantity}</td>
-                    <td><Status value={quantity === 0 ? 'stock_out' : 'in_stock'} /></td>
-                  </tr>
-                ))}
-              </tbody>
-              </table>
-            </div>
-          </>
+        {stock && runId && inventoryStoreId && (
+          <SimulationStock
+            key={inventoryStoreId}
+            runId={runId}
+            storeId={inventoryStoreId}
+            status={run?.status}
+            stock={stock}
+            opening={operations?.initial_store_inventory?.[inventoryStoreId]}
+            names={operations?.sku_names}
+            updatedAt={operations?.last_updated_at}
+            stale={Boolean(simulation?.error)}
+          />
         )}
       </Overlay>
     </div>

@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/arena/benchmark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Benchmark */
+        post: operations["benchmark_api_v1_arena_benchmark_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/dashboard/summary": {
         parameters: {
             query?: never;
@@ -451,6 +468,184 @@ export interface components {
              * Format: uuid
              */
             request_id: string;
+        };
+        /** ArenaEvent */
+        ArenaEvent: {
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "stockout" | "fleet" | "capacity" | "reroute" | "batch";
+            /** Message */
+            message: string;
+        };
+        /** ArenaFrame */
+        ArenaFrame: {
+            /** Active Order Ids */
+            active_order_ids: string[];
+            /** Available Riders */
+            available_riders: number;
+            /** Busy Riders */
+            busy_riders: number;
+            /** Delivered Orders */
+            delivered_orders: number;
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /** Gross Sales Inr */
+            gross_sales_inr: number;
+            /** On Time Deliveries */
+            on_time_deliveries: number;
+            /** Stockout Store Ids */
+            stockout_store_ids: string[];
+            /** Unavailable Rider Ids */
+            unavailable_rider_ids: string[];
+            /** Waiting Orders */
+            waiting_orders: number;
+        };
+        /** ArenaLocation */
+        ArenaLocation: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            location: components["schemas"]["Coordinate"];
+            /** Name */
+            name: string;
+        };
+        /** ArenaMatchup */
+        ArenaMatchup: {
+            baseline: components["schemas"]["ArenaPolicyMetrics"];
+            /** Duration Seconds */
+            duration_seconds: number;
+            hyperspeed: components["schemas"]["ArenaPolicyMetrics"];
+            matched_deliveries: components["schemas"]["MatchedDeliveryComparison"];
+            /** Observations */
+            observations: string[];
+            replay: components["schemas"]["ArenaReplay"];
+            /** Rider Count */
+            rider_count: number;
+            /** Seed */
+            seed: number;
+            /** Sla Seconds */
+            sla_seconds: number;
+            /** Store Count */
+            store_count: number;
+            /** Title */
+            title: string;
+            /**
+             * Winner
+             * @enum {string}
+             */
+            winner: "hyperspeed" | "baseline" | "tie";
+            /** Workload */
+            workload: string;
+        };
+        /** ArenaPolicyMetrics */
+        ArenaPolicyMetrics: {
+            /** Allocation Wait P90 Seconds */
+            allocation_wait_p90_seconds: number | null;
+            /** Capacity Diverted Deliveries */
+            capacity_diverted_deliveries: number;
+            /** Deliveries */
+            deliveries: number;
+            /** Drops Per Dispatch */
+            drops_per_dispatch: number | null;
+            /** Gross Sales Inr */
+            gross_sales_inr: number;
+            /** On Time Deliveries */
+            on_time_deliveries: number;
+            /** On Time Percent Of Demand */
+            on_time_percent_of_demand: number;
+            /** Operating Cost Per Delivery Inr */
+            operating_cost_per_delivery_inr: number | null;
+            /** Orders In Batches */
+            orders_in_batches: number;
+            /** Orders Received */
+            orders_received: number;
+            /** Peak Waiting Orders */
+            peak_waiting_orders: number;
+            /** Rider Dispatches */
+            rider_dispatches: number;
+            /** Road Km Per Delivery */
+            road_km_per_delivery: number | null;
+            /** Stockout Recovered Deliveries */
+            stockout_recovered_deliveries: number;
+            /** Unfulfilled Orders */
+            unfulfilled_orders: number;
+        };
+        /** ArenaPolicyReplay */
+        ArenaPolicyReplay: {
+            /** Events */
+            events: components["schemas"]["ArenaEvent"][];
+            /** Frames */
+            frames: components["schemas"]["ArenaFrame"][];
+            /** Legs */
+            legs: components["schemas"]["ArenaRoadLeg"][];
+        };
+        /** ArenaReplay */
+        ArenaReplay: {
+            baseline: components["schemas"]["ArenaPolicyReplay"];
+            hyperspeed: components["schemas"]["ArenaPolicyReplay"];
+            /** Orders */
+            orders: components["schemas"]["ArenaLocation"][];
+            /** Riders */
+            riders: components["schemas"]["ArenaLocation"][];
+            /** Roads */
+            roads: [
+                components["schemas"]["Coordinate"],
+                components["schemas"]["Coordinate"]
+            ][];
+            /** Stores */
+            stores: components["schemas"]["ArenaLocation"][];
+        };
+        /** ArenaReport */
+        ArenaReport: {
+            /**
+             * Completed At
+             * Format: date-time
+             */
+            completed_at: string;
+            /** Matchups */
+            matchups: components["schemas"]["ArenaMatchup"][];
+            summary: components["schemas"]["ArenaSummary"];
+        };
+        /** ArenaRoadLeg */
+        ArenaRoadLeg: {
+            /** Ends At Seconds */
+            ends_at_seconds: number;
+            /** Geometry */
+            geometry: components["schemas"]["Coordinate"][];
+            /**
+             * Rider Id
+             * Format: uuid
+             */
+            rider_id: string;
+            /** Shared Trip */
+            shared_trip: boolean;
+            /** Starts At Seconds */
+            starts_at_seconds: number;
+        };
+        /** ArenaSummary */
+        ArenaSummary: {
+            /** Baseline Batched Orders */
+            baseline_batched_orders: number;
+            /** Baseline On Time */
+            baseline_on_time: number;
+            /** Baseline Wins */
+            baseline_wins: number;
+            /** Hyperspeed Batched Orders */
+            hyperspeed_batched_orders: number;
+            /** Hyperspeed On Time */
+            hyperspeed_on_time: number;
+            /** Hyperspeed Wins */
+            hyperspeed_wins: number;
+            /** Ties */
+            ties: number;
+            /** Total Demand */
+            total_demand: number;
         };
         /**
          * BaselinePolicy
@@ -1581,7 +1776,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "order_reassigned" | "rider_overload";
+            kind: "order_reassigned" | "rider_overload" | "stock_out";
             /** Message */
             message: string;
             /**
@@ -1593,6 +1788,8 @@ export interface components {
             order_code?: string | null;
             /** Order Id */
             order_id?: string | null;
+            /** Product Name */
+            product_name?: string | null;
             /**
              * Reason
              * @enum {string}
@@ -1600,6 +1797,8 @@ export interface components {
             reason: "insufficient_stock" | "store_capacity" | "rider_capacity" | "store_unavailable";
             /** Riders At Capacity */
             riders_at_capacity?: string[];
+            /** Sku Id */
+            sku_id?: string | null;
             /** Stock Shortfalls */
             stock_shortfalls?: components["schemas"]["SimulationStockShortfall"][];
             /**
@@ -1692,6 +1891,12 @@ export interface components {
             elapsed_seconds: number;
             /** Geo Grid Cells */
             geo_grid_cells: components["schemas"]["MapGeoGridCell"][];
+            /** Initial Store Inventory */
+            initial_store_inventory?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
             /**
              * Last Updated At
              * Format: date-time
@@ -1836,6 +2041,12 @@ export interface components {
             demand_cells?: components["schemas"]["SimulationDemandCell"][] | null;
             /** Elapsed Seconds */
             elapsed_seconds: number;
+            /** Final Store Inventory */
+            final_store_inventory?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            } | null;
             /** Gross Sales Inr */
             gross_sales_inr: number | null;
             /** Order Counts */
@@ -2205,6 +2416,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Invalid request */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Unexpected server error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    benchmark_api_v1_arena_benchmark_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArenaReport"];
                 };
             };
             /** @description Invalid request */

@@ -277,8 +277,8 @@ function RunComparison({ run, completed }: { run?: Run; completed: Run[] }) {
             : run?.status === 'running'
               ? 'An automatic comparison is available after this run finishes and has a matching completed policy.'
               : 'No matching pair is available for this selection.'}{' '}
-          <Link to="/simulation">
-            Open Simulation <ArrowRight size={13} />
+          <Link to="/">
+            Open Overview <ArrowRight size={13} />
           </Link>
         </p>
       )}

@@ -29,10 +29,9 @@ export const screens = [
       'Follow active delivery operations across Bengaluru.',
   },
   {
-    path: '/simulation',
-    title: 'Simulation',
-    description:
-      'Explore dispatch scenarios and review completed runs.',
+    path: '/battle-arena',
+    title: 'Battle Arena',
+    description: 'Test HyperSpeed against a nearest-first dispatch baseline.',
   },
   {
     path: '/analytics',

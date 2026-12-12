@@ -376,6 +376,7 @@ class SimulationWorker:
 
     @staticmethod
     def final_activity(engine: SimulationEngine) -> dict:
+        inventory = engine.available_stock()
         report = build_run_activity(
             engine.scenario,
             int(engine.now),
@@ -383,12 +384,14 @@ class SimulationWorker:
             engine.data.stores.values(),
             {
                 store_id: sum(quantity == 0 for quantity in stock.values())
-                for store_id, stock in engine.available_stock().items()
+                for store_id, stock in inventory.items()
             },
             engine.overflow.alerts if engine.overflow else (),
             started_at=engine.started_at,
         )
         report.demand_cells = demand_cells(engine.grid, engine.demand_counts)
+        if engine.overflow:
+            report.final_store_inventory = inventory
         return report.model_dump(mode="json")
 
     def publish_snapshot(
@@ -511,6 +514,11 @@ class SimulationWorker:
             dispatch_alerts=dispatch_alerts,
             sku_names=sku_names,
             store_inventory=current_stock if sku_names else {},
+            initial_store_inventory={
+                store.store_id: store.inventory for store in engine.scenario.stores
+            }
+            if sku_names
+            else {},
             demand_cells=demand_cells(engine.grid, engine.demand_counts),
             geo_grid_cells=occupied_cells(
                 stores,

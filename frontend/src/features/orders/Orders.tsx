@@ -390,7 +390,7 @@ export function Orders({
           description={requestErrorDescription(snapshot.error, 'orders')}
         />
       )}
-      <DispatchAlerts key={results?.runId} title="Order reassignment alerts" alerts={results?.dispatch_alerts} />
+      <DispatchAlerts key={results?.runId} title="Order and stock alerts" alerts={results?.dispatch_alerts} />
       <section className="panel table-panel orders-table-panel">
         <div className="panel-header screen-data-heading">
           <div>

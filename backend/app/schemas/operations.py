@@ -107,6 +107,7 @@ class SimulationOperationsResponse(MapOperationsResponse):
     dispatch_alerts: list[SimulationDispatchAlert] = Field(default_factory=list)
     sku_names: dict[str, str] = Field(default_factory=dict)
     store_inventory: dict[UUID, dict[str, NonNegativeInt]] = Field(default_factory=dict)
+    initial_store_inventory: dict[UUID, dict[str, NonNegativeInt]] = Field(default_factory=dict)
     demand_cells: list[SimulationDemandCell] = Field(default_factory=list)
 
 

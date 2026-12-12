@@ -269,7 +269,7 @@ class SimulationStockShortfall(ContractModel):
 
 class SimulationDispatchAlert(ContractModel):
     id: UUID
-    kind: Literal["order_reassigned", "rider_overload"]
+    kind: Literal["order_reassigned", "rider_overload", "stock_out"]
     reason: DispatchAlertReason
     message: str
     store_id: UUID
@@ -279,6 +279,8 @@ class SimulationDispatchAlert(ContractModel):
     store_name: str | None = None
     order_code: str | None = None
     assigned_store_name: str | None = None
+    sku_id: str | None = None
+    product_name: str | None = None
     stock_shortfalls: list[SimulationStockShortfall] = Field(default_factory=list)
     riders_at_capacity: list[str] = Field(default_factory=list)
 
@@ -349,6 +351,7 @@ class SimulationRunActivity(ContractModel):
     buckets: list[SimulationActivityBucket]
     stores: list[SimulationStoreMetrics]
     demand_cells: list[SimulationDemandCell] | None = None
+    final_store_inventory: dict[UUID, dict[str, NonNegativeInt]] | None = None
 
 
 class SimulationAnalyticsResponse(ContractModel):

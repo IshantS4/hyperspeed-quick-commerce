@@ -13,6 +13,7 @@ import {
   Clock3,
   Info,
   Package,
+  PackageCheck,
   Play,
   RefreshCw,
   Square,
@@ -58,6 +59,8 @@ import {
 } from '../simulation/playback';
 import { stopSimulationRun } from '../simulation/stopRun';
 import { FlowButtonContent } from '../../app/FlowButtonContent';
+import { Metric } from '../analytics/SimulationReport';
+import '../analytics/analytics.css';
 
 type Summary = components['schemas']['DashboardSummaryResponse'];
 type OrderRecord = components['schemas']['Order'];
@@ -1116,7 +1119,10 @@ export function Overview() {
     <div className="control-room">
       <header className="control-room-header">
         <div className="control-room-heading">
-          <span className="ops-eyebrow">HYPERSPEED · BENGALURU</span>
+          <span className="control-room-kicker">
+            <strong>HyperSpeed</strong>
+            <span>Bengaluru</span>
+          </span>
           <h1>Operations Control Room</h1>
         </div>
         <div className="control-room-status">
@@ -1134,13 +1140,17 @@ export function Overview() {
         </div>
       </header>
 
-      <section className="control-stat-strip" aria-label="Live quick-commerce statistics">
+      <section
+        className="control-stat-strip analytics-card-theme"
+        aria-label="Live quick-commerce statistics"
+      >
         {[
           {
             label: 'Active orders',
             value: activeOrders ?? 0,
             delta: `${number.format(pendingOrders ?? 0)} awaiting`,
-            tone: 'dark',
+            tone: 'ink',
+            Icon: Package,
           },
           {
             label: 'Delivered',
@@ -1148,13 +1158,15 @@ export function Overview() {
             delta: kpi?.on_time_delivery_percent == null
               ? 'SLA pending'
               : `${number.format(kpi.on_time_delivery_percent)}% on time`,
-            tone: 'light',
+            tone: 'mint',
+            Icon: PackageCheck,
           },
           {
             label: 'Riders moving',
             value: busyRiders ?? 0,
             delta: `${number.format(availableRiders ?? 0)} available`,
-            tone: 'light',
+            tone: 'lavender',
+            Icon: Bike,
           },
           {
             label: 'Avg. delivery',
@@ -1163,23 +1175,17 @@ export function Overview() {
                 ? '—'
                 : `${number.format(kpi.average_delivery_time_seconds / 60)}m`,
             delta: `${number.format(kpi?.delayed_order_count ?? 0)} delayed`,
-            tone: 'light',
+            Icon: Clock3,
           },
-        ].map((card) => (
-          <motion.article
-            className="control-stat-card"
-            data-tone={card.tone}
-            key={card.label}
-            initial={reduce ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: reduce ? 0 : 0.42 }}
-          >
-            <div>
-              <span>{card.label}</span>
-              <strong>{typeof card.value === 'number' ? number.format(card.value) : card.value}</strong>
-            </div>
-            <small>{card.delta}</small>
-          </motion.article>
+        ].map(({ label, value, delta, tone, Icon }) => (
+          <Metric
+            key={label}
+            title={label}
+            value={typeof value === 'number' ? number.format(value) : value}
+            detail={delta}
+            tone={tone}
+            icon={<Icon size={18} aria-hidden="true" />}
+          />
         ))}
       </section>
 

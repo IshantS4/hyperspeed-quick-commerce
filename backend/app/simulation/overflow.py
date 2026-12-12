@@ -3,7 +3,7 @@ from datetime import datetime
 from uuid import UUID, uuid5
 
 from app.domain.enums import RiderStatus
-from app.models import Rider, Store
+from app.models import Order, Rider, Store
 from app.optimization.batching import BatchTask
 from app.optimization.geo_utils import distance_meters
 from app.optimization.rider_matching import RiderOption, rider_option
@@ -154,6 +154,34 @@ class OverflowDispatch:
                         )
                     )
                 break
+
+    def alert_stockout(
+        self,
+        store: Store,
+        sku_id: str,
+        now: datetime,
+        trigger_id: UUID,
+        order: Order | None = None,
+    ) -> None:
+        product = PRODUCT_NAMES.get(sku_id, sku_id)
+        self.alerts.append(
+            SimulationDispatchAlert(
+                id=uuid5(self.run_id, f"stock-out/{store.id}/{sku_id}/{trigger_id}"),
+                kind="stock_out",
+                reason="insufficient_stock",
+                store_id=store.id,
+                store_name=store.name,
+                sku_id=sku_id,
+                product_name=product,
+                order_id=order.id if order else None,
+                order_code=order.order_code if order else None,
+                occurred_at=now,
+                message=(
+                    f"{product} is out of stock at {store.name}. "
+                    "New orders can be assigned to a store with available stock."
+                ),
+            )
+        )
 
     def saturated(self, store_id: UUID) -> bool:
         fleet = self.fleets[store_id]

@@ -99,7 +99,7 @@ def build_run_activity(
     for alert in alert_rows:
         if alert.kind == "rider_overload":
             overloads[alert.store_id] += 1
-        else:
+        elif alert.kind == "order_reassigned":
             reassigned_out[alert.store_id] += 1
             reassigned_in[alert.assigned_store_id] += 1
 

@@ -25,8 +25,10 @@ from app.schemas.simulation import (
 from .service_areas import (
     DISTINCT_ASSORTMENTS_ALGORITHM_VERSION,
     EXPANDED_STOCK_ALGORITHM_VERSION,
+    LIVE_STOCK_ALGORITHM_VERSION,
     SERVICE_AREA_ALGORITHM_VERSION,
     SPREAD_ORDERS_ALGORITHM_VERSIONS,
+    STAGGERED_DEMAND_ALGORITHM_VERSION,
     owning_store,
     scenario_service_areas,
 )
@@ -65,6 +67,28 @@ SIMULATION_2_ARRIVALS = (
     (1830, 0),
     (2000, 1),
     (2170, 2),
+)
+SIMULATION_2_STAGGERED_OFFSETS = (
+    15,
+    30,
+    31,
+    32,
+    120,
+    121,
+    122,
+    330,
+    650,
+    1030,
+    1390,
+    1760,
+    2110,
+    2470,
+    2880,
+    3250,
+    3650,
+    4070,
+    4620,
+    5150,
 )
 DISRUPTION_DEFAULTS = {
     DisruptionType.DEMAND_SURGE: (3600, 1.8),
@@ -135,7 +159,7 @@ def create_scenario(
         else request.random_seed
     )
     simulation_2 = request.preset == "simulation_2"
-    algorithm_version = EXPANDED_STOCK_ALGORITHM_VERSION if simulation_2 else ALGORITHM_VERSION
+    algorithm_version = STAGGERED_DEMAND_ALGORITHM_VERSION if simulation_2 else ALGORITHM_VERSION
     entity_prefix = "simulation-2/" if simulation_2 else ""
     if simulation_2:
         request = request.model_copy(
@@ -489,27 +513,43 @@ class ScenarioGenerator:
                 if sku != MANGO_SKU
                 if all(sku in store.inventory for store in self.scenario.stores)
             ]
-            if version in (DISTINCT_ASSORTMENTS_ALGORITHM_VERSION, EXPANDED_STOCK_ALGORITHM_VERSION)
+            if version
+            in (
+                DISTINCT_ASSORTMENTS_ALGORITHM_VERSION,
+                EXPANDED_STOCK_ALGORITHM_VERSION,
+                LIVE_STOCK_ALGORITHM_VERSION,
+                STAGGERED_DEMAND_ALGORITHM_VERSION,
+            )
             else self.skus[:-1]
         )
         locations = (
             [iter(points) for points in self.spread_simulation_2_locations(rng)] if spread else []
         )
+        delayed_stockout = version in (
+            LIVE_STOCK_ALGORITHM_VERSION,
+            STAGGERED_DEMAND_ALGORITHM_VERSION,
+        )
+        milk_orders = (1, 8) if delayed_stockout else (1, 2)
+        catalog_offset = (
+            24 if version == STAGGERED_DEMAND_ALGORITHM_VERSION else 20 if delayed_stockout else 8
+        )
         for index, (offset, store_index) in enumerate(SIMULATION_2_ARRIVALS):
+            if version == STAGGERED_DEMAND_ALGORITHM_VERSION:
+                offset = SIMULATION_2_STAGGERED_OFFSETS[index]
             if spread:
                 location = next(locations[store_index])
             else:
                 x, y = project(self.scenario.stores[store_index].location)
                 location = unproject(x + rng.randrange(-180, 181), y + rng.randrange(-180, 181))
             order = self.make_orders(rng, f"simulation-2/{index}", [offset], [location])[0]
-            if version == EXPANDED_STOCK_ALGORITHM_VERSION:
+            if delayed_stockout or version == EXPANDED_STOCK_ALGORITHM_VERSION:
                 if index == 0:
                     sku = MANGO_SKU
-                elif index in (1, 2):
+                elif index in milk_orders:
                     # The second milk order tests a stockout created by the first sale.
                     sku = MILK_SKU
                 else:
-                    sku = recurring_skus[(index + 8) % len(recurring_skus)]
+                    sku = recurring_skus[(index + catalog_offset) % len(recurring_skus)]
             else:
                 sku = self.skus[-1] if index == 0 else recurring_skus[index % len(recurring_skus)]
             order.items = [OrderItem(sku_id=sku, quantity=1)]

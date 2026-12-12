@@ -7,7 +7,7 @@ from fastapi.openapi.utils import get_openapi
 from pydantic.json_schema import models_json_schema
 from sqlalchemy.orm import sessionmaker
 
-from app.api.v1 import dispatch, fleet, health, operations, orders, simulation, websocket
+from app.api.v1 import arena, dispatch, fleet, health, operations, orders, simulation, websocket
 from app.core.config import Settings, get_settings
 from app.core.database import database_engine, database_lifespan
 from app.core.errors import ERROR_RESPONSES, register_error_handlers
@@ -89,7 +89,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_headers=["Content-Type"],
     )
     register_error_handlers(app)
-    for module in (health, operations, orders, fleet, dispatch, simulation, websocket):
+    for module in (health, operations, orders, fleet, dispatch, simulation, arena, websocket):
         app.include_router(module.router, prefix=settings.api_v1_prefix)
 
     def openapi() -> dict[str, Any]:

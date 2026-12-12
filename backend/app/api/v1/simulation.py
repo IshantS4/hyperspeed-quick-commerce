@@ -21,6 +21,9 @@ from app.schemas.simulation import (
     SimulationRunActivity,
 )
 from app.services import simulation as service
+from app.services.simulation_map import map_history
+from app.simulation.generator import sku_ids
+from app.simulation.simulation_2_catalog import PRODUCT_NAMES
 
 router = APIRouter(tags=["simulation"])
 CONFLICT_RESPONSE = {409: {"model": ErrorResponse, "description": "Invalid run state or pairing"}}
@@ -153,12 +156,39 @@ def get_simulation_comparison(
 def get_simulation_operations(
     run_id: UUID,
     request: Request,
+    session: DatabaseSession,
 ) -> SimulationOperationsResponse:
     worker = getattr(request.app.state, "simulation_worker", None)
     snapshot = worker.get_snapshot(run_id) if worker is not None else None
-    if snapshot is None:
+    if snapshot is not None:
+        return snapshot
+    try:
+        run = service.read_run(session, run_id)
+    except LookupError as exc:
+        raise HTTPException(404) from exc
+    scenario = service.read_scenario(run)
+    saved = (run.analytics_summary or {}).get("final_store_inventory")
+    if saved is None or scenario is None or scenario.preset != "simulation_2":
         raise HTTPException(404)
-    return snapshot
+    layout = map_history(session, run_id)
+    assert layout is not None
+    return SimulationOperationsResponse(
+        run_id=run.id,
+        elapsed_seconds=run.elapsed_seconds,
+        progress_percent=run.progress_percent,
+        stores=layout.stores,
+        service_areas=layout.service_areas,
+        riders=[],
+        orders=[],
+        routes=[],
+        geo_grid_cells=[],
+        last_updated_at=layout.recorded_at,
+        data_mode="simulation",
+        demand_cells=layout.demand_cells,
+        sku_names={sku: PRODUCT_NAMES[sku] for sku in sku_ids(scenario.sku_count)},
+        initial_store_inventory={store.store_id: store.inventory for store in scenario.stores},
+        store_inventory=saved,
+    )
 
 
 @router.get("/simulations/{run_id}/orders", responses=NOT_FOUND_RESPONSE)
@@ -200,7 +230,8 @@ def list_simulation_orders(
         dispatch_alerts=[
             alert
             for alert in snapshot.dispatch_alerts
-            if alert.kind == "order_reassigned" and (order_id is None or alert.order_id == order_id)
+            if alert.kind in ("order_reassigned", "stock_out")
+            and (order_id is None or alert.order_id == order_id)
         ],
     )
 

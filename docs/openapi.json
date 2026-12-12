@@ -88,6 +88,567 @@
         "title": "ApiError",
         "type": "object"
       },
+      "ArenaEvent": {
+        "additionalProperties": false,
+        "properties": {
+          "elapsed_seconds": {
+            "minimum": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "stockout",
+              "fleet",
+              "capacity",
+              "reroute",
+              "batch"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "elapsed_seconds",
+          "kind",
+          "message"
+        ],
+        "title": "ArenaEvent",
+        "type": "object"
+      },
+      "ArenaFrame": {
+        "additionalProperties": false,
+        "properties": {
+          "active_order_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Active Order Ids",
+            "type": "array"
+          },
+          "available_riders": {
+            "minimum": 0.0,
+            "title": "Available Riders",
+            "type": "integer"
+          },
+          "busy_riders": {
+            "minimum": 0.0,
+            "title": "Busy Riders",
+            "type": "integer"
+          },
+          "delivered_orders": {
+            "minimum": 0.0,
+            "title": "Delivered Orders",
+            "type": "integer"
+          },
+          "elapsed_seconds": {
+            "minimum": 0.0,
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "gross_sales_inr": {
+            "minimum": 0.0,
+            "title": "Gross Sales Inr",
+            "type": "integer"
+          },
+          "on_time_deliveries": {
+            "minimum": 0.0,
+            "title": "On Time Deliveries",
+            "type": "integer"
+          },
+          "stockout_store_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Stockout Store Ids",
+            "type": "array"
+          },
+          "unavailable_rider_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Unavailable Rider Ids",
+            "type": "array"
+          },
+          "waiting_orders": {
+            "minimum": 0.0,
+            "title": "Waiting Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "elapsed_seconds",
+          "on_time_deliveries",
+          "delivered_orders",
+          "waiting_orders",
+          "busy_riders",
+          "available_riders",
+          "gross_sales_inr",
+          "active_order_ids",
+          "unavailable_rider_ids",
+          "stockout_store_ids"
+        ],
+        "title": "ArenaFrame",
+        "type": "object"
+      },
+      "ArenaLocation": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/Coordinate"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "location"
+        ],
+        "title": "ArenaLocation",
+        "type": "object"
+      },
+      "ArenaMatchup": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/ArenaPolicyMetrics"
+          },
+          "duration_seconds": {
+            "minimum": 0.0,
+            "title": "Duration Seconds",
+            "type": "integer"
+          },
+          "hyperspeed": {
+            "$ref": "#/components/schemas/ArenaPolicyMetrics"
+          },
+          "matched_deliveries": {
+            "$ref": "#/components/schemas/MatchedDeliveryComparison"
+          },
+          "observations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "replay": {
+            "$ref": "#/components/schemas/ArenaReplay"
+          },
+          "rider_count": {
+            "minimum": 0.0,
+            "title": "Rider Count",
+            "type": "integer"
+          },
+          "seed": {
+            "minimum": 0.0,
+            "title": "Seed",
+            "type": "integer"
+          },
+          "sla_seconds": {
+            "minimum": 0.0,
+            "title": "Sla Seconds",
+            "type": "integer"
+          },
+          "store_count": {
+            "minimum": 0.0,
+            "title": "Store Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "winner": {
+            "enum": [
+              "hyperspeed",
+              "baseline",
+              "tie"
+            ],
+            "title": "Winner",
+            "type": "string"
+          },
+          "workload": {
+            "title": "Workload",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "workload",
+          "seed",
+          "store_count",
+          "rider_count",
+          "duration_seconds",
+          "sla_seconds",
+          "baseline",
+          "hyperspeed",
+          "matched_deliveries",
+          "winner",
+          "observations",
+          "replay"
+        ],
+        "title": "ArenaMatchup",
+        "type": "object"
+      },
+      "ArenaPolicyMetrics": {
+        "additionalProperties": false,
+        "properties": {
+          "allocation_wait_p90_seconds": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Allocation Wait P90 Seconds"
+          },
+          "capacity_diverted_deliveries": {
+            "minimum": 0.0,
+            "title": "Capacity Diverted Deliveries",
+            "type": "integer"
+          },
+          "deliveries": {
+            "minimum": 0.0,
+            "title": "Deliveries",
+            "type": "integer"
+          },
+          "drops_per_dispatch": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Drops Per Dispatch"
+          },
+          "gross_sales_inr": {
+            "minimum": 0.0,
+            "title": "Gross Sales Inr",
+            "type": "integer"
+          },
+          "on_time_deliveries": {
+            "minimum": 0.0,
+            "title": "On Time Deliveries",
+            "type": "integer"
+          },
+          "on_time_percent_of_demand": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "On Time Percent Of Demand",
+            "type": "number"
+          },
+          "operating_cost_per_delivery_inr": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operating Cost Per Delivery Inr"
+          },
+          "orders_in_batches": {
+            "minimum": 0.0,
+            "title": "Orders In Batches",
+            "type": "integer"
+          },
+          "orders_received": {
+            "minimum": 0.0,
+            "title": "Orders Received",
+            "type": "integer"
+          },
+          "peak_waiting_orders": {
+            "minimum": 0.0,
+            "title": "Peak Waiting Orders",
+            "type": "integer"
+          },
+          "rider_dispatches": {
+            "minimum": 0.0,
+            "title": "Rider Dispatches",
+            "type": "integer"
+          },
+          "road_km_per_delivery": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Road Km Per Delivery"
+          },
+          "stockout_recovered_deliveries": {
+            "minimum": 0.0,
+            "title": "Stockout Recovered Deliveries",
+            "type": "integer"
+          },
+          "unfulfilled_orders": {
+            "minimum": 0.0,
+            "title": "Unfulfilled Orders",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orders_received",
+          "deliveries",
+          "on_time_deliveries",
+          "unfulfilled_orders",
+          "on_time_percent_of_demand",
+          "rider_dispatches",
+          "orders_in_batches",
+          "drops_per_dispatch",
+          "allocation_wait_p90_seconds",
+          "road_km_per_delivery",
+          "operating_cost_per_delivery_inr",
+          "gross_sales_inr",
+          "peak_waiting_orders",
+          "stockout_recovered_deliveries",
+          "capacity_diverted_deliveries"
+        ],
+        "title": "ArenaPolicyMetrics",
+        "type": "object"
+      },
+      "ArenaPolicyReplay": {
+        "additionalProperties": false,
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaEvent"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "frames": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaFrame"
+            },
+            "title": "Frames",
+            "type": "array"
+          },
+          "legs": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaRoadLeg"
+            },
+            "title": "Legs",
+            "type": "array"
+          }
+        },
+        "required": [
+          "frames",
+          "legs",
+          "events"
+        ],
+        "title": "ArenaPolicyReplay",
+        "type": "object"
+      },
+      "ArenaReplay": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline": {
+            "$ref": "#/components/schemas/ArenaPolicyReplay"
+          },
+          "hyperspeed": {
+            "$ref": "#/components/schemas/ArenaPolicyReplay"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaLocation"
+            },
+            "title": "Orders",
+            "type": "array"
+          },
+          "riders": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaLocation"
+            },
+            "title": "Riders",
+            "type": "array"
+          },
+          "roads": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "$ref": "#/components/schemas/Coordinate"
+                },
+                {
+                  "$ref": "#/components/schemas/Coordinate"
+                }
+              ],
+              "type": "array"
+            },
+            "title": "Roads",
+            "type": "array"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaLocation"
+            },
+            "title": "Stores",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roads",
+          "stores",
+          "riders",
+          "orders",
+          "baseline",
+          "hyperspeed"
+        ],
+        "title": "ArenaReplay",
+        "type": "object"
+      },
+      "ArenaReport": {
+        "additionalProperties": false,
+        "properties": {
+          "completed_at": {
+            "format": "date-time",
+            "title": "Completed At",
+            "type": "string"
+          },
+          "matchups": {
+            "items": {
+              "$ref": "#/components/schemas/ArenaMatchup"
+            },
+            "title": "Matchups",
+            "type": "array"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ArenaSummary"
+          }
+        },
+        "required": [
+          "completed_at",
+          "matchups",
+          "summary"
+        ],
+        "title": "ArenaReport",
+        "type": "object"
+      },
+      "ArenaRoadLeg": {
+        "additionalProperties": false,
+        "properties": {
+          "ends_at_seconds": {
+            "minimum": 0.0,
+            "title": "Ends At Seconds",
+            "type": "number"
+          },
+          "geometry": {
+            "items": {
+              "$ref": "#/components/schemas/Coordinate"
+            },
+            "title": "Geometry",
+            "type": "array"
+          },
+          "rider_id": {
+            "format": "uuid",
+            "title": "Rider Id",
+            "type": "string"
+          },
+          "shared_trip": {
+            "title": "Shared Trip",
+            "type": "boolean"
+          },
+          "starts_at_seconds": {
+            "minimum": 0.0,
+            "title": "Starts At Seconds",
+            "type": "number"
+          }
+        },
+        "required": [
+          "rider_id",
+          "starts_at_seconds",
+          "ends_at_seconds",
+          "geometry",
+          "shared_trip"
+        ],
+        "title": "ArenaRoadLeg",
+        "type": "object"
+      },
+      "ArenaSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "baseline_batched_orders": {
+            "minimum": 0.0,
+            "title": "Baseline Batched Orders",
+            "type": "integer"
+          },
+          "baseline_on_time": {
+            "minimum": 0.0,
+            "title": "Baseline On Time",
+            "type": "integer"
+          },
+          "baseline_wins": {
+            "minimum": 0.0,
+            "title": "Baseline Wins",
+            "type": "integer"
+          },
+          "hyperspeed_batched_orders": {
+            "minimum": 0.0,
+            "title": "Hyperspeed Batched Orders",
+            "type": "integer"
+          },
+          "hyperspeed_on_time": {
+            "minimum": 0.0,
+            "title": "Hyperspeed On Time",
+            "type": "integer"
+          },
+          "hyperspeed_wins": {
+            "minimum": 0.0,
+            "title": "Hyperspeed Wins",
+            "type": "integer"
+          },
+          "ties": {
+            "minimum": 0.0,
+            "title": "Ties",
+            "type": "integer"
+          },
+          "total_demand": {
+            "minimum": 0.0,
+            "title": "Total Demand",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "hyperspeed_wins",
+          "baseline_wins",
+          "ties",
+          "baseline_on_time",
+          "hyperspeed_on_time",
+          "total_demand",
+          "baseline_batched_orders",
+          "hyperspeed_batched_orders"
+        ],
+        "title": "ArenaSummary",
+        "type": "object"
+      },
       "BaselinePolicy": {
         "enum": [
           "nearest_store_first_available_rider"
@@ -3413,7 +3974,8 @@
           "kind": {
             "enum": [
               "order_reassigned",
-              "rider_overload"
+              "rider_overload",
+              "stock_out"
             ],
             "title": "Kind",
             "type": "string"
@@ -3450,6 +4012,17 @@
             ],
             "title": "Order Id"
           },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
           "reason": {
             "enum": [
               "insufficient_stock",
@@ -3466,6 +4039,17 @@
             },
             "title": "Riders At Capacity",
             "type": "array"
+          },
+          "sku_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sku Id"
           },
           "stock_shortfalls": {
             "items": {
@@ -3731,6 +4315,20 @@
             },
             "title": "Geo Grid Cells",
             "type": "array"
+          },
+          "initial_store_inventory": {
+            "additionalProperties": {
+              "additionalProperties": {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "type": "object"
+            },
+            "propertyNames": {
+              "format": "uuid"
+            },
+            "title": "Initial Store Inventory",
+            "type": "object"
           },
           "last_updated_at": {
             "format": "date-time",
@@ -4162,6 +4760,27 @@
             "minimum": 0.0,
             "title": "Elapsed Seconds",
             "type": "integer"
+          },
+          "final_store_inventory": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "minimum": 0.0,
+                    "type": "integer"
+                  },
+                  "type": "object"
+                },
+                "propertyNames": {
+                  "format": "uuid"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Final Store Inventory"
           },
           "gross_sales_inr": {
             "anyOf": [
@@ -5029,6 +5648,47 @@
         "summary": "Compare Runs",
         "tags": [
           "simulation"
+        ]
+      }
+    },
+    "/api/v1/arena/benchmark": {
+      "post": {
+        "operationId": "benchmark_api_v1_arena_benchmark_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ArenaReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unexpected server error"
+          }
+        },
+        "summary": "Benchmark",
+        "tags": [
+          "battle-arena"
         ]
       }
     },

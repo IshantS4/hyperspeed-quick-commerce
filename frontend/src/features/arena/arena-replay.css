@@ -1,0 +1,291 @@
+.battle-arena {
+  --arena-baseline: #7764ab;
+  --arena-shared: #138459;
+  --arena-stockout: #bf6016;
+  --arena-map-surface: #e9f0ec;
+}
+
+[data-theme='dark'] .battle-arena {
+  --arena-baseline: #b6a5ee;
+  --arena-shared: #79e3ae;
+  --arena-stockout: #ffbb6f;
+  --arena-map-surface: #162825;
+}
+
+.arena-replay {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  scroll-margin-top: 84px;
+}
+
+.arena-playback .analytics-card-heading {
+  margin-bottom: 12px;
+}
+
+.arena-clock {
+  color: var(--chart-ink);
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.workspace .arena-playback progress.arena-progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-bottom: 14px;
+  border: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  appearance: none;
+  background: var(--analytics-line);
+  accent-color: var(--chart-ink);
+}
+
+.workspace .arena-playback progress.arena-progress::-webkit-progress-bar {
+  background: var(--analytics-line);
+}
+
+.workspace .arena-playback progress.arena-progress::-webkit-progress-value {
+  background: var(--chart-ink);
+}
+
+.workspace .arena-playback progress.arena-progress::-moz-progress-bar {
+  background: var(--chart-ink);
+}
+
+.arena-playback-actions,
+.arena-transport,
+.arena-comparison-legend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.arena-playback-actions {
+  justify-content: space-between;
+}
+
+.arena-playback-actions .analytics-segments {
+  flex-wrap: wrap;
+}
+
+.arena-playback-actions button:disabled {
+  cursor: default;
+}
+
+.arena-comparison-legend {
+  gap: 8px 18px;
+  color: var(--analytics-muted);
+  font-size: 0.75rem;
+}
+
+.arena-comparison-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.arena-comparison-legend i {
+  width: 17px;
+  border-top: 3px solid;
+}
+
+.arena-comparison-legend .arena-shared-line {
+  color: var(--arena-shared);
+}
+
+.arena-comparison-legend .arena-single-line,
+.arena-comparison-legend .arena-baseline-series {
+  color: var(--arena-baseline);
+}
+
+.arena-comparison-legend .arena-baseline-series {
+  border-top-style: dashed;
+}
+
+.arena-comparison-legend .arena-stockout-ring {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--arena-stockout);
+  border-radius: 50%;
+}
+
+.arena-comparison-legend .arena-hyperspeed-series {
+  color: var(--chart-ink);
+}
+
+.arena-map-grid,
+.arena-chart-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.arena-policy-map {
+  min-width: 0;
+  padding: 16px;
+}
+
+.arena-policy-map > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  margin-bottom: 10px;
+}
+
+.arena-policy-map > header h3 {
+  color: var(--chart-ink);
+}
+
+.arena-policy-map[data-policy='baseline'] > header h3 {
+  color: var(--arena-baseline);
+}
+
+.arena-policy-map > header span {
+  color: var(--analytics-muted);
+  font-size: 0.75rem;
+}
+
+.arena-map-canvas {
+  display: block;
+  width: 100%;
+  height: clamp(230px, 29vw, 335px);
+  border: 1px solid var(--analytics-line);
+  border-radius: 13px;
+  background: var(--arena-map-surface);
+}
+
+.arena-live-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(68px, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0 2px 12px;
+  border-bottom: 1px solid var(--analytics-line);
+}
+
+.arena-live-metrics dt {
+  color: var(--analytics-muted);
+  font-size: 0.69rem;
+}
+
+.arena-live-metrics dd {
+  margin: 2px 0 0;
+  color: var(--analytics-ink);
+  font-size: 1.06rem;
+  font-weight: 720;
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-event-feed {
+  min-height: 112px;
+  margin-top: 11px;
+  font-size: 0.77rem;
+}
+
+.arena-event-feed h4,
+.arena-event-feed p {
+  margin: 0 0 6px;
+}
+
+.arena-event-feed p {
+  color: var(--analytics-muted);
+}
+
+.arena-event-feed ul {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arena-event-feed li {
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr);
+  gap: 6px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.arena-event-feed time {
+  color: var(--analytics-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.arena-event-feed [data-event-kind='stockout'] time,
+.arena-event-feed [data-event-kind='reroute'] time {
+  color: var(--arena-stockout);
+}
+
+.arena-chart-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.arena-chart-card {
+  min-width: 0;
+  padding: 16px;
+}
+
+.arena-chart-card h3 {
+  font-size: 0.95rem;
+}
+
+.arena-chart {
+  height: 176px;
+  margin-top: 8px;
+}
+
+.arena-report-details {
+  display: grid;
+  gap: 16px;
+  margin: 15px 0;
+}
+
+.arena-report-details > div {
+  padding-top: 12px;
+  border-top: 1px solid #ffffff36;
+}
+
+.arena-report-details h4 {
+  margin: 0 0 6px;
+}
+
+.arena-report-details p,
+.arena-report-details ul {
+  margin: 0 0 6px;
+  color: #d5e7e0;
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.arena-report-details ul {
+  padding-left: 17px;
+}
+
+@media (max-width: 780px) {
+  .arena-map-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arena-chart-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .arena-chart-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .arena-policy-map,
+  .arena-chart-card {
+    padding: 12px;
+  }
+}

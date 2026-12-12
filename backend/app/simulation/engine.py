@@ -416,6 +416,14 @@ class SimulationEngine:
         for sku, quantity in needed.items():
             self.data.stock[store.id][sku].available_quantity -= quantity
             stock[store.id][sku].available_quantity -= quantity
+            if self.overflow and stock[store.id][sku].available_quantity == 0:
+                self.overflow.alert_stockout(
+                    store,
+                    sku,
+                    self.timestamp(self.now),
+                    route.id,
+                    orders[0] if len(orders) == 1 else None,
+                )
         store.current_load += len(orders)
         rider.current_order_count += len(orders)
         self.change_status(rider, RiderStatus.ASSIGNED)
@@ -618,6 +626,7 @@ class SimulationEngine:
         else:
             stores = event.affected_entity_ids or [self.scenario.stores[0].store_id]
             skus = event.sku_ids or self.generator.skus[:3]
+            before = self.available_stock() if self.overflow else {}
             for store_id in stores:
                 for sku in skus:
                     item = self.data.stock[store_id].get(sku)
@@ -626,6 +635,13 @@ class SimulationEngine:
                     state.withheld[store_id, sku] = ceil(
                         item.available_quantity * (1 - event.multiplier)
                     )
+            if self.overflow:
+                remaining = self.available_stock()
+                for store_id, sku in state.withheld:
+                    if before[store_id][sku] > 0 and remaining[store_id][sku] == 0:
+                        self.overflow.alert_stockout(
+                            self.data.stores[store_id], sku, self.timestamp(self.now), record.id
+                        )
             affected = [
                 order.id
                 for order in self.pending.values()

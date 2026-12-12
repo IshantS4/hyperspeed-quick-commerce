@@ -10,7 +10,7 @@ describe('the navigation shell', () => {
     ['/stores', 'Stores'],
     ['/riders', 'Riders'],
     ['/live-map', 'Live Map'],
-    ['/simulation', 'Simulation'],
+    ['/battle-arena', 'Battle Arena'],
     ['/analytics', 'Analytics'],
   ])('renders %s as a direct route', (path, title) => {
     const html = renderToStaticMarkup(

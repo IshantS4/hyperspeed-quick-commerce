@@ -2,19 +2,31 @@ import { useCallback } from 'react';
 import { ApiRequestError, apiClient } from '../../api/client';
 import { useSnapshot } from '../../api/operationsFeed';
 
-export function useSimulationOperations(linkedRunId?: string | null, discover = true) {
+export function useSimulationOperations(
+  linkedRunId?: string | null,
+  discover = true,
+  pollMilliseconds = 1_000,
+) {
   const discoverRun = discover && !linkedRunId;
   const loadRun = useCallback(async (signal: AbortSignal) => {
+    if (linkedRunId) {
+      return (await apiClient.GET('/api/v1/simulations/{run_id}', {
+        params: { path: { run_id: linkedRunId } }, signal,
+      })).data;
+    }
     if (!discoverRun) return undefined;
     const { data } = await apiClient.GET('/api/v1/simulations', {
       params: { query: { page_size: 10 } },
       signal,
     });
-    const run = data?.items.find((item) => item.status === 'running') ?? data?.items[0];
-    return run?.scenario?.preset === 'simulation_2' ? run.id : undefined;
-  }, [discoverRun]);
-  const discoveredRun = useSnapshot('simulation', loadRun, discoverRun ? 3_000 : undefined);
-  const runId = linkedRunId ?? discoveredRun?.data;
+    const runs = data?.items.filter((item) => item.scenario?.preset === 'simulation_2') ?? [];
+    return runs.find((item) => item.status === 'running') ??
+      runs.find((item) => item.status === 'queued') ??
+      runs.find((item) => item.status === 'completed' || (item.status === 'cancelled' && (item.elapsed_seconds ?? 0) > 0));
+  }, [discoverRun, linkedRunId]);
+  const discoveredRun = useSnapshot('simulation', loadRun, discoverRun || linkedRunId ? 3_000 : undefined);
+  const run = discoveredRun?.data ?? discoveredRun?.previousData;
+  const runId = linkedRunId ?? run?.id;
   const loadOperations = useCallback(async (signal: AbortSignal) => {
     if (!runId) return undefined;
     try {
@@ -28,6 +40,6 @@ export function useSimulationOperations(linkedRunId?: string | null, discover = 
       return undefined;
     }
   }, [linkedRunId, runId]);
-  const operations = useSnapshot('simulation', loadOperations, runId ? 1_000 : undefined);
-  return { runId, operations };
+  const operations = useSnapshot('simulation', loadOperations, runId ? pollMilliseconds : undefined);
+  return { runId, run, operations };
 }

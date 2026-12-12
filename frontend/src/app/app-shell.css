@@ -37,44 +37,62 @@
 .app-brand,
 .app-masthead-actions,
 .app-docs-link,
-.app-brand-mark,
-.app-avatar {
+.app-brand-mark {
   display: flex;
   align-items: center;
 }
 
 .app-brand {
-  gap: 10px;
-  color: #1d211e;
+  gap: 11px;
+  color: #173d31;
   text-decoration: none;
 }
 
 .app-brand-mark {
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
+  flex: 0 0 auto;
   justify-content: center;
-  border-radius: 12px;
-  background: #1b1e1b;
-  color: #fff;
-  box-shadow: 0 5px 13px rgb(22 26 22 / 0.13);
+  border: 1px solid #428269;
+  border-radius: 13px;
+  background: radial-gradient(circle at 78% 10%, #387b62, transparent 75%), #174437;
+  color: #e8fff2;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 5px 15px rgb(23 73 55 / 0.24);
+  transition: translate 220ms ease, box-shadow 220ms ease;
+}
+
+.app-brand:hover .app-brand-mark,
+.app-brand:focus-visible .app-brand-mark {
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.32),
+    0 7px 18px rgb(42 126 91 / 0.29);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .app-brand:hover .app-brand-mark {
+    translate: 0 -2px;
+  }
 }
 
 .app-brand > span:last-child {
   display: grid;
-  gap: 2px;
+  gap: 3px;
 }
 
 .app-brand strong {
-  font-size: 15px;
-  font-weight: 720;
-  letter-spacing: -0.035em;
+  font-size: 1.25rem;
+  font-weight: 780;
+  line-height: 1;
+  letter-spacing: -0.055em;
 }
 
 .app-brand small {
-  color: #83877f;
+  color: #597266;
   font-size: 8px;
   font-weight: 750;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
 }
 
 .app-masthead-actions {
@@ -147,16 +165,6 @@
 
 .app-docs-link:hover {
   color: #242923;
-}
-
-.app-avatar {
-  width: 35px;
-  height: 35px;
-  justify-content: center;
-  border: 1px solid #e5e6df;
-  border-radius: 50%;
-  background: #fff;
-  color: #555b52;
 }
 
 .workspace:not([data-overview='true']) .app-main {
@@ -1048,21 +1056,22 @@
 
 @media (max-width: 520px) {
   .app-brand strong {
-    font-size: 13px;
+    font-size: 1rem;
   }
 
   .app-brand-mark {
-    width: 32px;
-    height: 32px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+  }
+
+  .app-brand-mark svg {
+    width: 17px;
+    height: 17px;
   }
 
   .app-docs-link span {
     display: none;
-  }
-
-  .app-avatar {
-    width: 31px;
-    height: 31px;
   }
 
   .screen-page {
@@ -1472,6 +1481,13 @@
   color: #e4ebe5;
 }
 
+.workspace[data-theme='dark'] .app-brand-mark {
+  border-color: #4f9f7f;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.27),
+    0 5px 17px rgb(44 133 100 / 0.24);
+}
+
 .workspace[data-theme='dark'] .app-brand small,
 .workspace[data-theme='dark'] .ops-brand small,
 .workspace[data-theme='dark'] .app-masthead .last-update,
@@ -1487,7 +1503,6 @@
   color: #d8e2da;
 }
 
-.workspace[data-theme='dark'] .app-avatar,
 .workspace[data-theme='dark'] .app-theme-toggle,
 .workspace[data-theme='dark'] .ops-avatar {
   border-color: #303b33;
@@ -2045,8 +2060,6 @@
 
 .workspace[data-theme='dark'] .control-room-heading h1,
 .workspace[data-theme='dark'] .control-panel-header h2,
-.workspace[data-theme='dark'] .control-stat-card:not([data-tone='dark']),
-.workspace[data-theme='dark'] .control-stat-card:not([data-tone='dark']) strong,
 .workspace[data-theme='dark'] .control-progress-meta strong,
 .workspace[data-theme='dark'] .control-progress-details strong,
 .workspace[data-theme='dark'] .control-event-feed li strong,
@@ -2067,9 +2080,7 @@
 .workspace[data-theme='dark'] .control-event-feed li p,
 .workspace[data-theme='dark'] .control-event-feed li time,
 .workspace[data-theme='dark'] .control-dispatch p,
-.workspace[data-theme='dark'] .control-chart-heading span,
-.workspace[data-theme='dark'] .control-stat-card:not([data-tone='dark']) span,
-.workspace[data-theme='dark'] .control-stat-card:not([data-tone='dark']) small {
+.workspace[data-theme='dark'] .control-chart-heading span {
   color: #a2aea5;
 }
 
@@ -2086,7 +2097,6 @@
   color: #8bd9a8;
 }
 
-.workspace[data-theme='dark'] .control-stat-card:not([data-tone='dark']),
 .workspace[data-theme='dark'] .control-panel,
 .workspace[data-theme='dark'] .control-kpis,
 .workspace[data-theme='dark'] .control-event-feed,

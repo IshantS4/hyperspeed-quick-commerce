@@ -4,14 +4,13 @@ import {
   Bike,
   BookOpen,
   ChartNoAxesCombined,
-  CircleUserRound,
-  FlaskConical,
   LayoutDashboard,
   Map,
   Moon,
   Package,
   Sun,
   Store,
+  Swords,
   Zap,
 } from 'lucide-react';
 import {
@@ -26,7 +25,7 @@ import {
 import { API_BASE_URL } from '../api/client';
 import { startFeed, useFeedStatus } from '../api/operationsFeed';
 import { Overview } from '../features/dashboard/Overview';
-import { Simulation } from '../features/simulation/Simulation';
+import { BattleArena } from '../features/arena/BattleArena';
 import { Analytics } from '../features/analytics/Analytics';
 import { LiveMap } from '../features/live-map/LiveMap';
 import { Orders } from '../features/orders/Orders';
@@ -54,7 +53,7 @@ const icons = {
   '/stores': Store,
   '/riders': Bike,
   '/live-map': Map,
-  '/simulation': FlaskConical,
+  '/battle-arena': Swords,
   '/analytics': ChartNoAxesCombined,
 };
 
@@ -107,8 +106,8 @@ function SelectedScreen({ path }: { path: (typeof screens)[number]['path'] }) {
       return <Stores storeId={entityId} runId={runId} />;
     case '/riders':
       return <Riders riderId={entityId} runId={runId} />;
-    case '/simulation':
-      return <Simulation />;
+    case '/battle-arena':
+      return <BattleArena />;
     case '/analytics':
       return <Analytics runId={runId} />;
   }
@@ -137,7 +136,7 @@ export function App() {
       <header className="app-masthead">
         <NavLink to="/" className="app-brand" aria-label="HyperSpeed Overview">
           <span className="app-brand-mark">
-            <Zap size={17} aria-hidden="true" />
+            <Zap size={21} aria-hidden="true" />
           </span>
           <span>
             <strong>HyperSpeed</strong>
@@ -175,9 +174,6 @@ export function App() {
               <Moon size={16} aria-hidden="true" />
             )}
           </button>
-          <span className="app-avatar" aria-label="Operations workspace">
-            <CircleUserRound size={19} aria-hidden="true" />
-          </span>
         </div>
       </header>
       <main className="main-content app-main" id="main" {...cardTracking}>
@@ -229,6 +225,7 @@ export function App() {
                   />
                 );
               })}
+              <Route path="/simulation" element={<Navigate to="/battle-arena" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </motion.div>
