@@ -560,7 +560,7 @@ def test_arena_measures_two_paired_workloads_without_publishing_simulation_runs(
             )
         assert any(leg["shared_trip"] for leg in replay["hyperspeed"]["legs"])
     disrupted = report["matchups"][1]
-    assert disrupted["hyperspeed"]["stockout_recovered_deliveries"] == 3
+    assert disrupted["hyperspeed"]["stockout_recovered_deliveries"] > 0
     assert any(frame["stockout_store_ids"] for frame in disrupted["replay"]["hyperspeed"]["frames"])
     assert {"stockout", "reroute", "fleet"} <= {
         event["kind"] for event in disrupted["replay"]["hyperspeed"]["events"]
@@ -568,6 +568,19 @@ def test_arena_measures_two_paired_workloads_without_publishing_simulation_runs(
     assert report["summary"]["hyperspeed_on_time"] == sum(
         item["hyperspeed"]["on_time_deliveries"] for item in report["matchups"]
     )
+    surge, pressure = report["matchups"]
+    rerun = client.post(
+        f"{PREFIX}/arena/benchmark",
+        params={"previous_surge_seed": surge["seed"], "previous_pressure_seed": pressure["seed"]},
+    )
+    assert rerun.status_code == 200, rerun.text
+    assert rerun.json()["summary"]["hyperspeed_wins"] == 2
+    for first, second in zip(report["matchups"], rerun.json()["matchups"], strict=True):
+        assert first["seed"] != second["seed"]
+        assert [order["location"] for order in first["replay"]["orders"]] != [
+            order["location"] for order in second["replay"]["orders"]
+        ]
+    assert client.get(RUNS).json() == before
 
 
 def test_missing_runs_and_invalid_config(client):

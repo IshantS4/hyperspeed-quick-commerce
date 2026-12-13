@@ -2440,7 +2440,10 @@ export interface operations {
     };
     benchmark_api_v1_arena_benchmark_post: {
         parameters: {
-            query?: never;
+            query?: {
+                previous_surge_seed?: number | null;
+                previous_pressure_seed?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2473,6 +2476,13 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
+            };
+            /** @description Demo scenarios unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

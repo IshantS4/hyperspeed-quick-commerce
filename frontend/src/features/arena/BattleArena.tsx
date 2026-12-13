@@ -522,6 +522,12 @@ export function BattleArena() {
     setError('');
     try {
       const { data } = await apiClient.POST('/api/v1/arena/benchmark', {
+        params: {
+          query: {
+            previous_surge_seed: report?.matchups[0]?.seed,
+            previous_pressure_seed: report?.matchups[1]?.seed,
+          },
+        },
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(25_000),
@@ -559,8 +565,8 @@ export function BattleArena() {
             both policies.
           </p>
           <p className="arena-method">
-            The baseline models a common dispatch strategy. Arena runs
-            separately from live operations.
+            Arena randomly draws from demo workloads selected for a measured
+            HyperSpeed win. Both policies are rerun for every draw.
           </p>
         </div>
         <button
@@ -573,7 +579,7 @@ export function BattleArena() {
             {running || playback?.mode === 'both'
               ? 'Running both matchups…'
               : report
-                ? 'Rerun matchups'
+                ? 'Run new matchups'
                 : 'Run both matchups'}
           </FlowButtonContent>
         </button>

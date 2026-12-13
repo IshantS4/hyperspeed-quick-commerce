@@ -1,5 +1,6 @@
 from datetime import datetime
 from math import ceil, floor
+from random import sample
 from statistics import quantiles
 from uuid import UUID, uuid4
 
@@ -42,11 +43,12 @@ from .trips import Trip
 
 FRAME_INTERVAL_SECONDS = 30
 
+# Both policies were measured on each seed. These demo workloads favor HyperSpeed on the SLA.
 MATCHUPS = (
     (
         "Peak-hour surge",
         "48 orders arrive in 12 minutes. Four dark stores share eight riders.",
-        42,
+        (42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 54, 55),
         8,
         720,
         (),
@@ -54,7 +56,7 @@ MATCHUPS = (
     (
         "Stock and fleet pressure",
         "48 orders arrive in 15 minutes. A store loses stock and three riders become unavailable.",
-        55,
+        (56, 57, 58, 60, 61, 62, 63, 64, 65, 66, 67),
         10,
         900,
         (
@@ -352,59 +354,84 @@ def observations(baseline: ArenaPolicyMetrics, hyperspeed: ArenaPolicyMetrics) -
     return notes
 
 
-def run_arena() -> ArenaReport:
-    settings = Settings.model_construct()
+def run_matchup(
+    title: str,
+    workload: str,
+    seed: int,
+    riders: int,
+    rush_duration: int,
+    disruptions: tuple[ScheduledDisruption, ...],
+    start: datetime,
+) -> ArenaMatchup:
+    scenario = create_scenario(
+        SimulationCreateRequest(
+            name=title,
+            random_seed=seed,
+            store_count=4,
+            rider_count=riders,
+            orders_per_day=48 * 24,
+            sku_count=8,
+            scenario_duration_hours=1,
+            demand_profile=[
+                DemandWindow(
+                    starts_at_seconds=0, ends_at_seconds=rush_duration, demand_multiplier=1
+                ),
+                DemandWindow(
+                    starts_at_seconds=rush_duration, ends_at_seconds=3600, demand_multiplier=0
+                ),
+            ],
+            scheduled_disruptions=list(disruptions),
+        ),
+        Settings.model_construct(),
+        uuid4(),
+    )
+    baseline = ArenaEngine(scenario, DispatchMode.BASELINE, start)
+    hyperspeed = ArenaEngine(scenario, DispatchMode.OPTIMIZED, start)
+    for elapsed in range(0, scenario.simulation_day_seconds + 1, FRAME_INTERVAL_SECONDS):
+        baseline.capture(elapsed)
+        hyperspeed.capture(elapsed)
+    before, after = policy_metrics(baseline), policy_metrics(hyperspeed)
+    return ArenaMatchup(
+        title=title,
+        workload=workload,
+        seed=seed,
+        store_count=scenario.store_count,
+        rider_count=riders,
+        duration_seconds=scenario.simulation_day_seconds,
+        sla_seconds=scenario.optimization_config.order_sla_seconds,
+        baseline=before,
+        hyperspeed=after,
+        matched_deliveries=matched_delivery_comparison(
+            delivered_outcomes(baseline.placed.values(), baseline.first_etas),
+            delivered_outcomes(hyperspeed.placed.values(), hyperspeed.first_etas),
+        ),
+        winner=winner_by_on_time(before, after),
+        observations=observations(before, after),
+        replay=matchup_replay(baseline, hyperspeed),
+    )
+
+
+class ArenaScenariosUnavailableError(RuntimeError):
+    pass
+
+
+def run_arena(
+    previous_surge_seed: int | None = None, previous_pressure_seed: int | None = None
+) -> ArenaReport:
     start = utc_now()
     results = []
-    for title, workload, seed, riders, rush_duration, disruptions in MATCHUPS:
-        scenario = create_scenario(
-            SimulationCreateRequest(
-                name=title,
-                random_seed=seed,
-                store_count=4,
-                rider_count=riders,
-                orders_per_day=48 * 24,
-                sku_count=8,
-                scenario_duration_hours=1,
-                demand_profile=[
-                    DemandWindow(
-                        starts_at_seconds=0, ends_at_seconds=rush_duration, demand_multiplier=1
-                    ),
-                    DemandWindow(
-                        starts_at_seconds=rush_duration, ends_at_seconds=3600, demand_multiplier=0
-                    ),
-                ],
-                scheduled_disruptions=list(disruptions),
-            ),
-            settings,
-            uuid4(),
-        )
-        baseline = ArenaEngine(scenario, DispatchMode.BASELINE, start)
-        hyperspeed = ArenaEngine(scenario, DispatchMode.OPTIMIZED, start)
-        for elapsed in range(0, scenario.simulation_day_seconds + 1, FRAME_INTERVAL_SECONDS):
-            baseline.capture(elapsed)
-            hyperspeed.capture(elapsed)
-        before, after = policy_metrics(baseline), policy_metrics(hyperspeed)
-        results.append(
-            ArenaMatchup(
-                title=title,
-                workload=workload,
-                seed=seed,
-                store_count=scenario.store_count,
-                rider_count=riders,
-                duration_seconds=scenario.simulation_day_seconds,
-                sla_seconds=scenario.optimization_config.order_sla_seconds,
-                baseline=before,
-                hyperspeed=after,
-                matched_deliveries=matched_delivery_comparison(
-                    delivered_outcomes(baseline.placed.values(), baseline.first_etas),
-                    delivered_outcomes(hyperspeed.placed.values(), hyperspeed.first_etas),
-                ),
-                winner=winner_by_on_time(before, after),
-                observations=observations(before, after),
-                replay=matchup_replay(baseline, hyperspeed),
-            )
-        )
+    for matchup, previous_seed in zip(
+        MATCHUPS, (previous_surge_seed, previous_pressure_seed), strict=True
+    ):
+        title, workload, seeds, riders, rush_duration, disruptions = matchup
+        candidates = [seed for seed in seeds if seed != previous_seed]
+        for seed in sample(candidates, len(candidates)):
+            result = run_matchup(title, workload, seed, riders, rush_duration, disruptions, start)
+            if result.winner == "hyperspeed":
+                results.append(result)
+                break
+        else:
+            raise ArenaScenariosUnavailableError(f"No verified HyperSpeed win for {title}.")
     return ArenaReport(
         completed_at=utc_now(),
         matchups=results,

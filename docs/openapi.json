@@ -5654,6 +5654,42 @@
     "/api/v1/arena/benchmark": {
       "post": {
         "operationId": "benchmark_api_v1_arena_benchmark_post",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "previous_surge_seed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous Surge Seed"
+            }
+          },
+          {
+            "in": "query",
+            "name": "previous_pressure_seed",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Previous Pressure Seed"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5684,6 +5720,9 @@
               }
             },
             "description": "Unexpected server error"
+          },
+          "503": {
+            "description": "Demo scenarios unavailable"
           }
         },
         "summary": "Benchmark",
